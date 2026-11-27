@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Primary & System Colors (Material 3 Soft Off-White) -->
+    <color name="brand_primary">#1A237E</color>
+    <color name="brand_secondary">#283593</color>
+    <color name="brand_bg">#F6F8FC</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_stroke">#E2E8F0</color>
+    <color name="divider_color">#E0E0E0</color>
+    <color name="text_primary">#1F2937</color>
+    <color name="text_secondary">#6B7280</color>
+
+    <!-- Alert Level Green (Seguro / Baixo Risco) -->
+    <color name="alert_green_bg">#E8F5E9</color>
+    <color name="alert_green_border">#2E7D32</color>
+    <color name="alert_green_text">#1B5E20</color>
+
+    <!-- Alert Level Yellow (Atenção / Suspeito) -->
+    <color name="alert_yellow_bg">#FFF8E1</color>
+    <color name="alert_yellow_border">#F57F17</color>
+    <color name="alert_yellow_text">#E65100</color>
+
+    <!-- Alert Level Red (Perigo / Alto Risco / Golpe / Malware) -->
+    <color name="alert_red_bg">#FFEBEE</color>
+    <color name="alert_red_border">#C62828</color>
+    <color name="alert_red_text">#B71C1C</color>
+</resources>
