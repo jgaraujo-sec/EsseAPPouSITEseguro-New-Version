@@ -6,6 +6,24 @@ O projeto opera integrado a um **servidor central dedicado hospedado no Cloudfla
 
 ---
 
+## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)
+
+O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos:
+
+### 📜 1. Cumprimento Rígido das Políticas da Google Play Store
+- **Política de Dados do Usuário da Google Play**: O aplicativo cumpre integralmente todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.
+- **Política de Software Malicioso e Transparência**: O aplicativo atua exclusivamente de forma técnica, estática, preventiva e informativa. Não instala pacotes, não executa softwares de terceiros, não modifica arquivos do sistema e não realiza qualquer tipo de interferência indevida.
+- **Transparência nas Permissões**: O aplicativo solicita o mínimo absoluto de permissões necessárias para o seu funcionamento (`INTERNET` para consulta opcional a bases de ameaças e `POST_NOTIFICATIONS` no Android 13+ para avisos do sistema). **Não solicita permissões sensíveis** como Câmera, Microfone, Localização GPS, Contatos, SMS ou Acessibilidade.
+
+### 🔒 2. Ausência Total e Impossibilidade de Coleta de Dados Pessoais (LGPD & GDPR)
+- **Conformidade com a LGPD (Lei nº 13.709/2018) e GDPR**: O aplicativo atende aos requisitos de privacidade e proteção de dados das legislações brasileira e internacional.
+- **Zero Coleta de Dados Pessoais**: **Não há nenhuma coleta, armazenamento, processamento ou transmissão de dados pessoais de identificação** (nome, e-mail, telefone, CPF, endereço, senhas ou dados bancários).
+- **Zero Coleta de Identificadores do Dispositivo**: Não coleta e não lê identificadores como endereço MAC, IMEI, ID de publicidade (*GAID*), número de série ou localização por GPS.
+- **Zero Histórico de Navegação ou Rastreamento**: Não monitora a navegação do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP do usuário.
+- **Verificabilidade Aberta no Código-Fonte**: A ausência total de mecanismos de coleta pode ser **auditada e confirmada diretamente no código-fonte disponibilizado do projeto**, onde é possível verificar que não existem bibliotecas de rastreamento (*trackers*), redes de anúncios (*ad networks*), bibliotecas de telemetria ou chamadas para servidores de coleta de dados.
+
+---
+
 ## 🚀 Evolução e Melhorias em Relação às Versões Anteriores
 
 ### 🌐 1. Integração com Servidor Dedicado e APIs Oficiais de Inteligência
