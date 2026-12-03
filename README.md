@@ -2,100 +2,94 @@
 
 Aplicativo Android nativo (`br.com.esseappsiteeseguro.app`) desenvolvido em **Java / JVM 21** (compatível com `minSdk 24` e `targetSdk 36`) para análise técnica preventiva de URLs, domínios e arquivos instaladores APK.
 
-O projeto opera com **backend intermediário hospedado no Cloudflare Workers** (`https://esseappousiteseguro-api.esseappousiteseguro.workers.dev`) **sem coleta de dados pessoais e sem retenção permanente de histórico**, garantindo privacidade total ao usuário e autonomia técnica local no dispositivo.
+O projeto opera integrado a um **servidor central dedicado hospedado no Cloudflare Workers** (`https://esseappousiteseguro-api.esseappousiteseguro.workers.dev`), integrando APIs oficiais e altamente confiáveis de inteligência contra ameaças **sem coleta de dados pessoais, sem registro de IP e sem retenção permanente de histórico**, garantindo total privacidade ao usuário e autonomia técnica no dispositivo.
 
 ---
 
-## 🚀 Novidades & Atualizações Recentes
+## 🚀 Evolução e Melhorias em Relação às Versões Anteriores
 
-### 📜 1. Termos de Serviço & Política de Privacidade Alinhados
-- **Termos Atualizados (`TermsDialog.java` & `docs/legal/index.html`)**: Texto revisado de forma clara e objetiva, cobrindo:
-  - Caráter exclusivamente **preventivo, informativo e heurístico** das análises de sites e APKs.
-  - Alerta transparente sobre a possibilidade de **falsos positivos e falsos negativos**.
-  - Isenção de garantia absoluta e declaração de que o app **não substitui um antivírus completo, proteções nativas do sistema operacional Android, análise pericial ou avaliação humana**.
-  - Análise local de APK **100% no próprio aparelho** (até 250 MB / 262.144.000 bytes), **sem envio do arquivo para servidores externos e sem instalar ou executar o pacote**.
-  - Recomendações de confirmação prévia em canais oficiais (CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).
+### 🌐 1. Integração com Servidor Dedicado e APIs Oficiais de Inteligência
+- **Backend Intermediário Seguro (Cloudflare Workers)**: Atua como uma camada segura e de alto desempenho que intermedia as consultas online do aplicativo sem expor chaves públicas no cliente nem registrar dados de navegação do usuário.
+- **APIs Oficiais e Confiáveis Integradas**:
+  - **Google Safe Browsing v4 API**: Checagem oficial do Google contra phishing, engenharia social e distribuição de malwares.
+  - **abuse.ch URLhaus API**: Base global de inteligência em tempo real para identificação de sites distribuidores de malwares e payloads maliciosos.
+  - **PhishTank & OpenPhish Feeds**: Verificação complementar de feeds ativos contra golpes e fraudes online.
+- **Melhorias de Resiliência e Trata de Estados**:
+  - Distinção clara entre status de conexão (`CONSULTED_SAFE`, `CONSULTED_THREAT`, `SERVER_NOT_CONFIGURED`, `NO_NETWORK`, `KEY_REQUIRED`, `NOT_APPLICABLE`).
+  - Tratamento de avisos remotos do sistema via objeto `notice` (`NoticeInfo`), permitindo ao servidor transmitir comunicados importantes ao usuário com opção de descarte salvo localmente (`SharedPreferences`).
 
-### 🔍 2. Diálogo Informativo "O que o app verifica"
-- **`WhatAppVerifiesDialog.java`**: Apresenta em linguagem simples e estruturada todos os itens verificados (phishing/lookalike, Punycode `xn--`, `@` em URLs, brand stuffing, encurtadores, SSL/TLS, redirecionamentos HTTP, assinaturas X.509, integridade ZIP, magic bytes, impostores e combinações tóxicas de permissões).
+---
 
-### 📢 3. Modal Otimizado de Avisos (`dialog_notice.xml`)
-- **Aviso do Sistema do Backend (`NoticeInfo`)**:
-  - Layout com `ScrollView` expansível (`layout_height="0dp"` / `layout_weight="1"`) que permite ler mensagens de qualquer extensão mantendo o botão de fechar **"Entendi" fixo na parte inferior**.
-  - Tratamento e normalização automática de quebras de linha (`\n`) recebidas do servidor.
-  - Persistência e controle de descarte via `SharedPreferences` (`app_prefs`).
+### 🛡️ 2. Análise Local e Offline de APKs 100% no Aparelho (Até 250 MB)
+- **Bloqueio Estrito Pré-Leitura (> 250 MB / 262.144.000 bytes)**: Previne estouro de memória (*Out Of Memory - OOM*) e travamentos da interface verificando os metadados do arquivo antes de abrir qualquer fluxo de dados.
+- **Privacidade Absoluta em APKs**: A análise de arquivos instaladores é realizada **100% localmente no dispositivo Android do usuário**. O arquivo APK nunca é enviado, transmitido ou copiado para servidores externos.
+- **Inspeção de Estrutura ZIP & Proteção contra Anomalias**:
+  - Identificação de ataques **Zip Slip** (`../`), entradas duplicadas, caracteres de controle e taxas de compressão anômalas (*Zip Bomb*).
+  - Inspeção de **Magic Bytes** (`PK\x03\x04`, `dex\n`, `\x7fELF`, `#!`) embutidos sob extensões falsas de mídia (`.png`, `.jpg`, `.mp3`, `.dat`).
+  - Mapeamento de bibliotecas nativas (`.so`), verificação de cabeçalho executável `\x7fELF` e identificação de **Packers/Protetores** (Jiagu, Qihoo 360, DexHelper, SecNeo, Ijiami, Legu, Bangcle, Baidu, AliPay).
+- **Assinaturas Digitais & Certificados X.509**:
+  - Verificação de esquemas de assinatura v1 (JAR signing) e v2/v3/v4 modernos (vulnerabilidade Janus).
+  - Identificação de certificados de depuração (`Android Debug Certificate`, `AOSP Test Keys`), chaves fracas (< 2048 bits), validades expiradas/futuras e identidades genéricas.
+  - **Bloqueio de Alerta Verde para MODs**: Proíbe expressamente a classificação "Seguro" para aplicativos modificados, clones ou assinados com chave debug.
+- **Detector de Impostores de Marcas Brasileiras**:
+  - Identifica tentativas de clonagem de instituições oficiais (**Gov.br, Receita Federal, Caixa Tem, Banco do Brasil, Nubank, Itaú, Bradesco, Santander, Mercado Pago, WhatsApp, Meu INSS, Correios, Detran**).
+- **Mapeamento de 11 Combinações Tóxicas de Permissões**:
+  - Monitora cruzamentos de alto risco (Acessibilidade + Rede, Notification Listener + Rede/2FA, Query All Packages + Sobreposição, SMS + Rede, Telefonia + Rede, Request Install Packages + Rede, Device Admin + Boot, Isenção de Bateria + Boot + FGS, Sensores de Áudio/Câmera/GPS + FGS + Rede, Contatos + Mídia + Rede e Manage External Storage + Rede/Instalação).
 
-### 🛠️ 4. Painel de Especialistas Recolhido (`View.GONE`)
-- Os 3 grupos de evidências técnicas (**Rede e DNS**, **Reputação e Fontes**, **Pacote APK**) são renderizados dinamicamente via `HtmlCompat.fromHtml()` e mantidos **recolhidos por padrão (`View.GONE`)**, garantindo uma interface limpa e focada no resumo simples para o usuário leigo.
+---
 
-### 🧪 5. Suíte Expandida de Testes Unitários e de Borda
+### 🌐 3. Análise Heurística Expandida de Sites, URLs e Links
+- **Proteção contra Golpes Visuais e Homógrafos**:
+  - Identificação de **Punycode** (`xn--`), uso de `@` na autoridade da URL, **Typosquatting** (calculado via Distância Levenshtein + substituição visual l33t), **Brand Stuffing** em subdomínios e falso `www`.
+- **Análise de Ofuscação e Gatilhos de Download**:
+  - Detecção de dupla codificação URL (`%25`), portas atípicas (não padrão 80/443), parâmetros de redirecionamento aberto (*Open Redirect*), tokens Base64 extensos e gatilhos de download direto de executáveis (`.apk`, `.exe`, `.msi`).
+- **Rastreamento de Redirecionamentos HTTP/HTTPS**:
+  - Acompanhamento controlado de cadeias de redirecionamento (saltos 301/302/307/308 via cabeçalho `Location`) até o limite de 5 saltos com timeout estrito de 3 segundos, identificando trocas de domínio, redirecionamentos para IP literal ou downgrade para HTTP inseguro.
+- **Cautela Heurística Anti-Falso Positivo**:
+  - Lista de permissões (*whitelist*) de termos benignos comuns (`BENIGN_WHITELIST`) e isenção de domínios oficiais (*.gov.br, caixa.gov.br, correios.com.br, etc.*), evitando alertas desproporcionais em buscas ou sites legítimos.
+
+---
+
+### 🎨 4. Interface Otimizada e Experiência do Usuário (UI/UX)
+- **Vereditos Claros para Leigos**:
+  - Destaque imediato no topo da tela com classificação tricolor (**ALERTA VERDE**, **ALERTA AMARELO**, **ALERTA VERMELHO**) e resumo explicativo em linguagem simples.
+- **Painel de Especialistas Recolhido (`View.GONE`)**:
+  - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, evitando poluição visual.
+- **Modal de Aviso Responsivo (`dialog_notice.xml`)**:
+  - Estruturado em `LinearLayout` vertical com `ScrollView` flexível (`0dp` / `weight=1`) e botão **"Entendi" fixo na parte inferior**, garantindo leitura perfeita de comunicados do sistema em qualquer tamanho de tela.
+
+---
+
+### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Políticas da Loja
+- **Termos de Serviço & Privacidade Transparentes (`TermsDialog.java` & `docs/legal/index.html`)**:
+  - Esclarece formalmente o caráter **preventivo, informativo e heurístico** do aplicativo.
+  - Divulga a possibilidade de **falsos positivos e falsos negativos** e informa que o aplicativo **não substitui antivírus completo, proteções nativas do sistema operacional, perícia técnica ou os canais oficiais**.
+  - Confirma o processamento local de APKs até 250 MB e a ausência de cadastro, coleta de dados pessoais ou retenção de histórico.
+
+---
+
+### 🧪 6. Suíte de Testes Unitários de Borda e Validação
 - **83 Testes Unitários Aprovados (`83 passed, 0 failed`)**:
-  - Testes de limite estrito de 250 MB (`FileSizeUtilTest`).
-  - Testes de integridade ZIP, Zip Slip, entradas duplicadas e magic bytes embutidos.
-  - Testes de detecção de certificados de depuração (`Android Debug`) e combate a MODs/clones.
-  - Testes de impostores de marcas oficiais brasileiras (Gov.br, Caixa, Nubank, Banco do Brasil, Itaú, Bradesco, Santander, Correios, Detran, Meu INSS).
-  - Testes de combinações tóxicas de permissões (Acessibilidade + Rede, Sobreposição + Busca de Apps, SMS + Rede).
-  - Testes de Typosquatting, Punycode, `@` na autoridade e open redirects.
-  - Testes de salvaguarda anti-falso positivo para termos benignos e domínios oficiais.
+  - Cobertura completa de casos extremos: travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting e preservação de `View.GONE`.
 
 ---
 
-## 🛡️ Arquitetura e Recursos Principais
+## 🔒 Auditoria de Segurança, Privacidade e Gestão de Segredos
 
-### 1. Limite Estrito de 250 MB com Bloqueio Pré-Leitura
-Para garantir a estabilidade do sistema Android e evitar falhas por estouro de memória (*Out Of Memory - OOM*) ou travamento da thread principal (*UI thread*):
-- **`FileSizeUtil.java`**: Define a constante estrita `MAX_ALLOWED_FILE_SIZE_BYTES = 262_144_000L` (250 MB). Obtém o tamanho do arquivo consultando os metadados do `ContentResolver` (`OpenableColumns.SIZE`) ou `ParcelFileDescriptor` sem abrir fluxos de dados (*streams*) em memória.
-- **`MainActivity.java`**: Intercepta a seleção de arquivos no callback `onApkSelected` e realiza a checagem imediata pré-leitura. Se o arquivo exceder 250 MB, a leitura é bloqueada antes de qualquer processamento, exibindo o card visual `cardSizeBlocked` e um diálogo explicativo.
-- **`TermsDialog.java`**: Apresenta os Termos de Serviço e Política de Privacidade informando a isenção de responsabilidade, a política de privacidade e a regra de bloqueio estrito para arquivos acima de 250 MB.
-- **`activity_main.xml`**: Contém os componentes visuais dedicados (`MaterialCardView`, `TextView` e botões de ação) para notificação transparente ao usuário sem bloqueio de interface.
-
----
-
-### 2. Análise Técnica de Sites e Domínios
-A análise de URLs e domínios é realizada de forma híbrida (análise local e consultas online assíncronas via backend intermediário):
-- **`UrlAnalyzer.java`**:
-  - **Normalização de Entrada**: Suporta digitação sem necessidade de incluir `http://` ou `https://`.
-  - **Sinais Locais de Risco**: Identifica Punycode (`xn--` - proteção contra ataques de homografia / *IDN Spoofing*), IP direto como host, presença de `@` na URL (ofuscação de destino) e excesso de subdomínios (simulação de marcas).
-  - **Filtro Anti-Falso Positivo**: Emprega padrões de expressões regulares com limites de palavra (`\b`) e consulta uma lista de permissões (*whitelist*) de termos benignos legítimos (ex: `modal`, `modelo`, `contexto`, `sexta`, `fixo`).
-  - **Categorização Estrita**:
-    - `GOLPE / FRAUDE / MALWARE`
-    - `CONTEÚDO ADULTO / PORNOGRÁFICO` (rotulagem restrita à natureza do conteúdo, sem confundir com fraudes financeiras)
-    - `SITE NÃO ENCONTRADO / INACESSÍVEL`
-  - **Teste de Conectividade em Segundo Plano**: Timeout limite de **3 segundos** fora da UI thread. Envia requisição `HEAD` e faz *fallback* para requisição `GET` leve utilizando o cabeçalho `Range: bytes=0-0`. Distingue claramente falha de resolução DNS (`UnknownHostException`) de falhas de rede ou bloqueios HTTP (403/405).
-
-- **`OnlineSourcesChecker.java`**:
-  - **Servidor Central de Checagem (Backend Cloudflare Workers)**: Envia a URL via HTTPS para `https://esseappousiteseguro-api.esseappousiteseguro.workers.dev`, que consulta Google Safe Browsing v4 e abuse.ch URLhaus em tempo real sem retenção de histórico.
-  - **Google Safe Browsing v4 API**: Executa requisições HTTP POST utilizando a chave configurada em `local.properties`. Envia dinamicamente os cabeçalhos `X-Android-Package` (nome do pacote) e `X-Android-Cert` (hash SHA-1 do certificado do aplicativo extraído via `PackageManager`).
-  - **URLhaus API (Abuse.ch)**: Realiza consultas HTTP POST para o endpoint de hosts enviando o cabeçalho `Auth-Key`. Trata o retorno HTTP `401` de forma distinta (`KEY_REQUIRED`), diferenciando falhas de autenticação de erros genéricos de conexão (`NO_NETWORK`).
-
----
-
-### 3. Análise Técnica de Arquivos APK
-Inspeciona pacotes Android selecionados pelo usuário:
-- **`ApkAnalyzer.java`**:
-  - **Leitura Estrutural**: Valida a integridade do pacote através de `PackageManager.getPackageArchiveInfo()`.
-  - **Hash SHA-256**: Calcula o hash SHA-256 do arquivo em segundo plano via *streaming* em buffer incremental de 8 KB, sem carregar o arquivo completo na memória RAM.
-  - **Inspeção de Assinaturas e Certificados**: Identifica se o APK foi assinado com certificado oficial de depuração (`Android Debug Certificate`) ou se possui assinatura ausente/inválida.
-  - **Identificação de MODs e Clones Adulterados**: Mapeia pacotes de aplicativos populares (Instagram, WhatsApp, Nubank, Banco do Brasil, Itaú, Spotify, etc.). **Proíbe expressamente a emissão de ALERTA VERDE** para aplicativos modificados (MODs), clones ou APKs com chaves de depuração.
-  - **Análise de Permissões Sensíveis**: Monitora solicitações de acessibilidade (`BIND_ACCESSIBILITY_SERVICE`), sobreposição de tela (`SYSTEM_ALERT_WINDOW`) e leitura/envio de SMS, identificando padrões de Trojans bancários.
-  - **Redução de Falsos Positivos**: Aplica regex `\b` e *whitelist* benigna para evitar diagnósticos incorretos em nomes de pacotes.
-
----
-
-## 🔑 Segurança e Proteção de Dados Sensíveis
-
-O repositório adota boas práticas rígidas de segurança para credenciais e segredos:
-- **Nenhuma chave de API, token ou segredo é exposto em código-fonte ou no repositório**.
-- As credenciais de serviços externos são mantidas estritamente no arquivo privado **`local.properties`** (incluído no `.gitignore`):
-  - `GOOGLE_SAFE_BROWSING_API_KEY`
-  - `URLHAUS_AUTH_KEY`
-- O arquivo `app/build.gradle.kts` injeta essas propriedades em tempo de compilação com *fallback* seguro para strings vazias em `BuildConfig.GOOGLE_SAFE_BROWSING_API_KEY` e `BuildConfig.URLHAUS_AUTH_KEY`.
+O projeto adota rígidos padrões de arquitetura de segurança e minimização de dados:
+- **Zero Exposição de Chaves ou Credenciais no Repositório**:
+  - As chaves de API externas (`GOOGLE_SAFE_BROWSING_API_KEY`, `URLHAUS_AUTH_KEY`) são mantidas no arquivo local privado **`local.properties`**, que permanece permanentemente ignorado no `.gitignore`.
+  - O arquivo `app/build.gradle.kts` realiza a injeção em tempo de compilação via `BuildConfig` com fallback para strings vazias em builds de release sem segredos gravados.
+- **Privacidade do Usuário por Design (*Privacy by Design*)**:
+  - O aplicativo não solicita permissões de localização GPS, contatos, câmera ou telefone.
+  - Não armazena nem envia identificadores únicos do dispositivo (IMEI, GAID, MAC).
+  - O servidor central no Cloudflare Workers opera em memória volátil durante o atendimento da requisição, **sem banco de dados e sem salvar logs de IP**.
 
 ---
 
 ## 🛠️ Comandos de Compilação e Testes (Gradle)
 
-Para executar a suíte completa de testes unitários da aplicação:
+Para executar a suíte completa de testes unitários:
 ```bash
 ./gradlew :app:testDebugUnitTest
 ```
