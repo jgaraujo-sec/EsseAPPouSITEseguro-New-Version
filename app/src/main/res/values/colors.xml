@@ -13,6 +13,12 @@
     <color name="text_primary">#1F2937</color>
     <color name="text_secondary">#6B7280</color>
 
+    <!-- Section Title & Subtitle Colors (High-Contrast Sober Dark Tones) -->
+    <color name="section_network_dns">#0D47A1</color>
+    <color name="section_online_sources">#004D40</color>
+    <color name="section_offline_sources">#311B92</color>
+    <color name="section_apk_package">#1B5E20</color>
+
     <!-- Alert Level Green (Seguro / Baixo Risco) -->
     <color name="alert_green_bg">#E8F5E9</color>
     <color name="alert_green_border">#2E7D32</color>

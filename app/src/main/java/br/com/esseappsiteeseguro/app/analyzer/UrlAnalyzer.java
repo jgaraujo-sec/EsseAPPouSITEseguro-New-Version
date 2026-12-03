@@ -8,21 +8,23 @@ import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Analisador técnico de URLs e Domínios com:
- * 1. Suporte a entrada simples (ex: www.site.com ou dominio.com.br sem http/https).
- * 2. Teste de conectividade e existência real em segundo plano com timeout (3s).
- * 3. Diferenciação precisa de status: DNS Failure (UnknownHostException), HTTP/Bloqueio (403/405/redirects) e Falha de Rede/Timeout.
- * 4. Detecção de Punycode (xn--), IP direto, '@' na URL e excesso de subdomínios.
- * 5. Proteção estrita anti-falso positivo (\b e whitelist de palavras benignas).
+ * Analisador técnico conservador e expandido de URLs e Domínios com:
+ * 1. Normalização de entrada, extração de host/IP e detecção de encadeamentos.
+ * 2. Análise de Typosquatting (Distância Levenshtein), Brand Stuffing, Falso "www" e Substituição Visual/l33t.
+ * 3. Detecção de Ofuscação (%25), Parâmetros de Redirecionamento Aberto, Payloads Base64 e Gatilhos de Download (.apk/.exe).
+ * 4. Mapeamento de Hospedagem/Túneis Gratuitos e Portas Atípicas.
+ * 5. Mapeamento de Cadeia de Redirecionamentos HTTP (301/302/307/308 via Location com limite de saltos).
+ * 6. Heurística ponderada contra falsos positivos.
  */
 public class UrlAnalyzer {
 
@@ -31,7 +33,41 @@ public class UrlAnalyzer {
     // Encurtadores de URL conhecidos
     private static final Set<String> SHORTENERS = new HashSet<>(Arrays.asList(
             "bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "rb.gy",
-            "shorturl.at", "linktr.ee", "ow.ly", "goo.gl", "v.gd", "s.id", "rebrand.ly"
+            "shorturl.at", "linktr.ee", "ow.ly", "goo.gl", "v.gd", "s.id", "rebrand.ly", "encurtador.com.br"
+    ));
+
+    // Domínios oficiais conhecidos no Brasil (exceção para anti-falso positivo)
+    private static final Set<String> OFFICIAL_DOMAINS = new HashSet<>(Arrays.asList(
+            "correios.com.br",
+            "bb.com.br",
+            "bancodobrasil.com.br",
+            "caixa.gov.br",
+            "caixa.com.br",
+            "itau.com.br",
+            "bradesco.com.br",
+            "santander.com.br",
+            "nubank.com.br",
+            "bancointer.com.br",
+            "c6bank.com.br",
+            "pagbank.com.br",
+            "pagseguro.com.br",
+            "mercadopago.com.br",
+            "mercadolivre.com.br",
+            "inss.gov.br",
+            "detran.sp.gov.br"
+    ));
+
+    // SLDs oficiais para cálculo de Typosquatting
+    private static final Set<String> OFFICIAL_SLDS = new HashSet<>(Arrays.asList(
+            "gov", "correios", "receita", "bb", "bancodobrasil", "caixa",
+            "itau", "bradesco", "santander", "nubank", "bancointer",
+            "mercadopago", "mercadolivre", "inss", "detran"
+    ));
+
+    // Termos visados no Brasil para detecção de imitação / subdomínios enganosos
+    private static final Set<String> TARGETED_TERMS = new HashSet<>(Arrays.asList(
+            "gov", "govbr", "receita", "inss", "detran", "correios", "pix", "caixa",
+            "bradesco", "itau", "santander", "nubank", "banco"
     ));
 
     // TLDs estatisticamente abusados em campanhas de golpe/malware
@@ -50,6 +86,14 @@ public class UrlAnalyzer {
             "com.br", "net.br", "org.br", "gov.br", "edu.br", "co.uk", "com.au", "co.jp"
     ));
 
+    // Plataformas de Hospedagem / Túneis Gratuitos
+    private static final Set<String> FREE_HOSTING_DOMAINS = new HashSet<>(Arrays.asList(
+            "ngrok.io", "ngrok-free.app", "trycloudflare.com", "workers.dev",
+            "pages.dev", "vercel.app", "netlify.app", "github.io", "firebaseapp.com",
+            "web.app", "blogspot.com", "glitch.me", "herokuapp.com", "000webhostapp.com",
+            "site123.me", "wixsite.com"
+    ));
+
     // Whitelist de palavras benignas comuns contendo sub-strings como mod, xx, xxx, text, sex
     private static final Set<String> BENIGN_WHITELIST = new HashSet<>(Arrays.asList(
             "modal", "modelo", "moderno", "modulo", "modulos", "max", "extra", "texto", "contexto",
@@ -63,9 +107,6 @@ public class UrlAnalyzer {
     private static final Pattern IPV4_PATTERN = Pattern.compile("^(\\d{1,3}\\.){3}\\d{1,3}$");
     private static final Pattern IPV6_PATTERN = Pattern.compile("^\\[?[0-9a-fA-F:]+]?$");
 
-    /**
-     * Resultado interno do teste real de conectividade web.
-     */
     public static class ConnectivityInfo {
         public boolean exists = false;
         public boolean dnsResolved = false;
@@ -90,8 +131,125 @@ public class UrlAnalyzer {
         int statusCode = -1;
     }
 
+    public static class RedirectChainResult {
+        public final List<String> hops = new ArrayList<>();
+        public String finalUrl = "";
+        public boolean redirectsToDifferentDomain = false;
+        public boolean redirectsToIp = false;
+        public boolean redirectsToInsecureHttp = false;
+        public boolean redirectsToDirectDownload = false;
+    }
+
+    private static Set<String> assetAdultDomains = null;
+
+    public static synchronized void loadAdultDomainsFromAssets(android.content.Context context) {
+        if (context == null || assetAdultDomains != null) return;
+        assetAdultDomains = new HashSet<>();
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(
+                context.getAssets().open("adult_domains.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                line = line.trim().toLowerCase(Locale.US);
+                if (!line.isEmpty() && !line.startsWith("#")) {
+                    assetAdultDomains.add(line);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static Set<String> getAssetAdultDomains() {
+        return assetAdultDomains;
+    }
+
+    public static AnalysisResult analyzeUrl(android.content.Context context, String inputRaw) {
+        if (context != null) {
+            loadAdultDomainsFromAssets(context);
+        }
+        return analyzeUrl(inputRaw);
+    }
+
     /**
-     * Analisa a URL ou domínio fornecido.
+     * Extrai a primeira URL ou domínio válido de um texto completo.
+     */
+    public static String extractFirstUrlOrDomain(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return "";
+        }
+        String trimmed = text.trim();
+
+        Pattern urlSchemePattern = Pattern.compile("https?://[a-zA-Z0-9.-]+(?:\\.[a-zA-Z]{2,})+(?::\\d+)?(?:/[^\\s<>]*)?", Pattern.CASE_INSENSITIVE);
+        Matcher urlSchemeMatcher = urlSchemePattern.matcher(trimmed);
+        if (urlSchemeMatcher.find()) {
+            return cleanTrailingPunctuation(urlSchemeMatcher.group());
+        }
+
+        Pattern domainPattern = Pattern.compile("(?:www\\.)?[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(?:/[^\\s<>]*)?", Pattern.CASE_INSENSITIVE);
+        Matcher domainMatcher = domainPattern.matcher(trimmed);
+        if (domainMatcher.find()) {
+            return cleanTrailingPunctuation(domainMatcher.group());
+        }
+
+        return trimmed;
+    }
+
+    private static String cleanTrailingPunctuation(String rawUrl) {
+        if (rawUrl == null) return "";
+        String clean = rawUrl;
+        while (!clean.isEmpty() && (clean.endsWith(".") || clean.endsWith(",") || clean.endsWith("!") ||
+                clean.endsWith("?") || clean.endsWith(")") || clean.endsWith("]") || clean.endsWith(">") ||
+                clean.endsWith("\"") || clean.endsWith("'"))) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        return clean;
+    }
+
+    /**
+     * Verifica se o host é um domínio oficial conhecido ou subdomínio legítimo dele (*.gov.br e lista oficial).
+     */
+    public static boolean isOfficialDomainOrSubdomain(String host) {
+        if (host == null || host.trim().isEmpty()) return false;
+        String lower = host.trim().toLowerCase(Locale.US);
+        if (lower.startsWith("www.")) {
+            lower = lower.substring(4);
+        }
+        if (lower.equals("gov.br") || lower.endsWith(".gov.br")) {
+            return true;
+        }
+        for (String official : OFFICIAL_DOMAINS) {
+            if (lower.equals(official) || lower.endsWith("." + official)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Verifica se existe o caractere '@' na autoridade da URL (antes do caminho '/').
+     */
+    public static boolean isAtInUrlAuthority(String rawUrl) {
+        if (rawUrl == null) return false;
+        String lower = rawUrl.trim().toLowerCase(Locale.US);
+        if (lower.startsWith("https://")) {
+            lower = lower.substring(8);
+        } else if (lower.startsWith("http://")) {
+            lower = lower.substring(7);
+        }
+        int slashIdx = lower.indexOf('/');
+        int questionIdx = lower.indexOf('?');
+        int hashIdx = lower.indexOf('#');
+
+        int endAuthority = lower.length();
+        if (slashIdx != -1) endAuthority = Math.min(endAuthority, slashIdx);
+        if (questionIdx != -1) endAuthority = Math.min(endAuthority, questionIdx);
+        if (hashIdx != -1) endAuthority = Math.min(endAuthority, hashIdx);
+
+        String authority = lower.substring(0, endAuthority);
+        return authority.contains("@");
+    }
+
+    /**
+     * Analisa a URL ou domínio fornecido aplicando heurísticas conservadoras anti-falso positivo.
      */
     public static AnalysisResult analyzeUrl(String inputRaw) {
         if (inputRaw == null) inputRaw = "";
@@ -113,64 +271,120 @@ public class UrlAnalyzer {
         String normalizedDomain = hostWithoutWww.isEmpty() ? host : hostWithoutWww;
         result.setNormalizedDomain(normalizedDomain);
 
-        int riskScore = 0;
+        boolean isOfficial = isOfficialDomainOrSubdomain(hostWithoutWww);
 
-        // 1. Verificação de Punycode (xn--) -> IDN Spoofing
-        if (host.contains("xn--")) {
-            riskScore += 3;
-            result.addTechnicalEvidence("CRÍTICO: Domínio contém Punycode (xn--), indicando alto risco de ataque por homografia (IDN spoofing / imitação de domínio legítimo).");
+        // 1. Indicadores Léxicos e Visuais
+        boolean hasPunycode = host.contains("xn--");
+        boolean hasAtInUrl = isAtInUrlAuthority(trimmed);
+        boolean hasDirectIp = isDirectIpAddress(host);
+        boolean hasShortener = SHORTENERS.contains(hostWithoutWww);
+        boolean hasDeceptive = !isOfficial && checkDeceptiveOrLookalikeTarget(hostWithoutWww);
+        boolean isFreeHosting = !isOfficial && isFreeHostingPlatform(hostWithoutWww);
+
+        // Check Typosquatting / Distância Levenshtein
+        String typosquattingDetail = checkTyposquatting(hostWithoutWww);
+        boolean hasTyposquatting = typosquattingDetail != null;
+
+        // Check Brand Stuffing e Falso "www"
+        String brandStuffingDetail = checkBrandStuffingInSubdomain(hostWithoutWww);
+        boolean hasBrandStuffing = brandStuffingDetail != null;
+        boolean hasDeceptiveWww = checkDeceptiveWwwSubdomain(host);
+
+        // Registro de Indicadores Técnicos
+        if (hasPunycode) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: PUNYCODE_DOMAIN - Domínio contém Punycode (xn--), indicando risco de imitação/IDN spoofing.");
+        }
+        if (hasDirectIp) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: LITERAL_IP_HOST - O host é um endereço IP direto numérico literal (" + host + ") em vez de um nome de domínio.");
+        }
+        if (hasAtInUrl) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: AT_IN_URL - Presença do caractere '@' na autoridade da URL (mascaramento de destino ou credenciais).");
+        }
+        if (hasShortener) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: URL_SHORTENER - O host pertence a um serviço de encurtamento de URL (" + hostWithoutWww + ") que oculta o destino.");
+        }
+        if (hasDeceptive) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: DECEPTIVE_SUBDOMAIN / LOOKALIKE_TARGET - Domínio não oficial contendo termos de marcas ou serviços visados no Brasil.");
+        }
+        if (hasTyposquatting) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: TYPOSQUATTING - Alta similaridade ortográfica com canal oficial: " + typosquattingDetail);
+        }
+        if (hasBrandStuffing) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: BRAND STUFFING - " + brandStuffingDetail);
+        }
+        if (hasDeceptiveWww) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: FALSO WWW / SUBDOMÍNIO ENGANOSO - Uso de 'www' como subdomínio de um domínio externo não oficial.");
+        }
+        if (isFreeHosting && (hasDeceptive || hasBrandStuffing || hasTyposquatting)) {
+            result.addTechnicalEvidence("TÚNEL/HOSPEDAGEM GRATUITA: O endereço está hospedado em plataforma gratuita/descartável (" + hostWithoutWww + ") combinada com termos de marca.");
         }
 
-        // 2. Verificação de Endereço IP Direto
-        if (isDirectIpAddress(host)) {
-            riskScore += 2;
-            result.addTechnicalEvidence("ATENÇÃO: A URL utiliza um endereço IP direto (" + host + ") em vez de um nome de domínio. Prática frequentemente associada a servidores de phishing ou comando e controle (C2) sem registro DNS.");
-        }
+        // Ofuscação, parâmetros suspeitos e portas
+        checkUrlObfuscationAndPorts(trimmed, host, result);
+        checkSuspiciousQueryParams(trimmed, result);
 
-        // 3. Verificação de Caractere '@' na URL
-        if (trimmed.contains("@")) {
-            riskScore += 3;
-            result.addTechnicalEvidence("CRÍTICO: Presença do caractere '@' na URL. Técnica de engenharia social usada para ofuscar o destino real (o navegador ignora o texto antes do '@' e conecta ao host que segue).");
-        }
-
-        // 4. Verificação de Encurtadores de URL
-        if (SHORTENERS.contains(hostWithoutWww)) {
-            riskScore += 1;
-            result.addTechnicalEvidence("ATENÇÃO: O domínio pertence a um serviço de encurtamento de URL (" + hostWithoutWww + "). Encurtadores ocultam o destino real final.");
-        }
-
-        // 5. Verificação de Excesso de Subdomínios (spoofing de marcas)
+        // Estrutura de subdomínios e TLDs
         String[] hostParts = hostWithoutWww.split("\\.");
-        if (isExcessiveSubdomains(hostWithoutWww, hostParts)) {
-            riskScore += 1;
-            result.addTechnicalEvidence("ATENÇÃO: Estrutura excessiva de subdomínios (" + hostParts.length + " níveis). Técnica comum para simular marcas em subdomínios (ex: marca.banco.login.site-falso.com).");
+        boolean hasExcessiveSubdomains = isExcessiveSubdomains(hostWithoutWww, hostParts);
+        if (hasExcessiveSubdomains) {
+            result.addTechnicalEvidence("ATENÇÃO: Estrutura excessiva de subdomínios (" + hostParts.length + " níveis). Técnica comum para simular marcas em subdomínios.");
         }
 
-        // 6. Verificação de TLDs abusados
         String tld = "";
+        boolean hasAbusedTld = false;
         if (hostParts.length >= 2) {
             tld = hostParts[hostParts.length - 1].toLowerCase(Locale.US);
             if (ABUSED_TLDS.contains(tld)) {
-                riskScore += 1;
+                hasAbusedTld = true;
                 result.addTechnicalEvidence("ATENÇÃO: Utiliza TLD de topo (." + tld + ") com alto histórico estatístico de registros maliciosos.");
             }
         }
 
-        // 7. DISTINÇÃO ESTREITA DE CATEGORIA: GOLPE / FRAUDE / MALWARE vs CONTEÚDO ADULTO / PORNOGRÁFICO
-        boolean isScam = checkScamPatternsWithAntiFalsePositive(trimmed, result);
+        // Padrões textuais de golpe e conteúdo adulto
+        boolean isScamPattern = checkScamPatternsWithAntiFalsePositive(trimmed, result);
         boolean isAdult = checkAdultContentPatternsWithAntiFalsePositive(trimmed, tld, result);
 
-        if (isScam) {
-            riskScore += 2;
+        if (isScamPattern) {
             result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
         } else if (isAdult) {
             result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
         }
 
-        // 8. TESTE DE CONECTIVIDADE E EXISTÊNCIA REAL EM SEGUNDO PLANO (TIMEOUT 3s)
+        // TESTE DE CONECTIVIDADE E CADEIA DE REDIRECIONAMENTO HTTP
         ConnectivityInfo connInfo = checkRealConnectivity(host);
+        RedirectChainResult chainResult = traceHttpRedirectChain(trimmed);
 
-        if (!connInfo.exists) {
+        if (!chainResult.hops.isEmpty()) {
+            result.addTechnicalEvidence("CADEIA DE REDIRECIONAMENTO HTTP (" + chainResult.hops.size() + " saltos, destino final: " + chainResult.finalUrl + ")");
+            for (String hopMsg : chainResult.hops) {
+                result.addTechnicalEvidence("  • " + hopMsg);
+            }
+            if (chainResult.redirectsToDifferentDomain) {
+                result.addTechnicalEvidence("ATENÇÃO: O link redireciona para um domínio diferente do informado (" + extractHost(chainResult.finalUrl) + ").");
+            }
+            if (chainResult.redirectsToIp) {
+                result.addTechnicalEvidence("INDICADOR TÉCNICO: O link redireciona diretamente para um endereço IP literal (" + extractHost(chainResult.finalUrl) + ").");
+            }
+            if (chainResult.redirectsToInsecureHttp) {
+                result.addTechnicalEvidence("ATENÇÃO: O link redireciona de HTTPS para conexão HTTP sem criptografia (" + chainResult.finalUrl + ").");
+            }
+            if (chainResult.redirectsToDirectDownload) {
+                result.addTechnicalEvidence("GATILHO DE DOWNLOAD DE EXECUTÁVEL/APK: O redirecionamento leva diretamente ao download de um arquivo executável (" + chainResult.finalUrl + ").");
+            }
+        }
+
+        // REGRAS ESTRITAS DE DECISÃO DE SEVERIDADE COM CAUTELA HEURÍSTICA
+        boolean isStrongImpersonation = (hasTyposquatting || hasBrandStuffing || hasDeceptive || hasDeceptiveWww);
+        boolean isStrongCombination = isStrongImpersonation && (hasPunycode || hasAtInUrl || hasDirectIp || chainResult.redirectsToDirectDownload || isFreeHosting);
+
+        if (isScamPattern || isStrongCombination) {
+            result.setRiskLevel(RiskLevel.RED);
+            if (result.getCategory() != AnalysisResult.Category.GOLPE_FRAUDE_MALWARE) {
+                result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
+            }
+            result.setExplanationTitle("ALERTA VERMELHO: GOLPE / FRAUDE / MALWARE DETECTADO");
+            result.setExplanationBody("ATENÇÃO MÁXIMA: Foram identificadas evidências concretas de engenharia social, imitação de marca, golpe financeiro ou características maliciosas combinadas. Não insira senhas, dados bancários ou códigos de verificação neste endereço.");
+        } else if (!connInfo.exists) {
             result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
             result.setRiskLevel(RiskLevel.YELLOW);
 
@@ -179,65 +393,41 @@ public class UrlAnalyzer {
                 result.setExplanationBody("ENDEREÇO NÃO LOCALIZADO: O domínio/site informado '" + normalizedDomain +
                         "' não foi localizado nos servidores de DNS (UnknownHostException). Verifique se o endereço foi digitado corretamente.");
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
-                result.addTechnicalEvidence("VERIFICAÇÃO DNS: O domínio não possui registro DNS ativo ou expirou.");
             } else {
                 result.setExplanationTitle("ALERTA AMARELO: FALHA DE REDE / TIMEOUT");
                 result.setExplanationBody("SEM RESPOSTA DE REDE: O servidor do endereço '" + normalizedDomain +
                         "' não respondeu a conexões na web dentro do limite de 3 segundos (Timeout / Falha de rede).");
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
-                result.addTechnicalEvidence("VERIFICAÇÃO REDE: O site não respondeu a requisições HTTPS nem HTTP no tempo limite de 3 segundos.");
             }
-            populateOfflineSources(result);
-            return result;
-        }
+        } else if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation ||
+                 hasExcessiveSubdomains || hasAbusedTld || isAdult || !connInfo.hasHttps || chainResult.redirectsToDifferentDomain) {
 
-        // Registra detalhes da resposta ativa do servidor
-        if (connInfo.hasHttps) {
-            if (connInfo.statusCode == 403 || connInfo.statusCode == 405) {
-                result.addTechnicalEvidence("CONEXÃO HTTPS ATIVA: O servidor respondeu com código HTTP " + connInfo.statusCode +
-                        " (Acesso restrito / Bloqueio de sonda automatizada). O site encontra-se ATIVO.");
-            } else if (connInfo.statusCode >= 300 && connInfo.statusCode < 400) {
-                result.addTechnicalEvidence("CONEXÃO HTTPS ATIVA: O servidor respondeu com código HTTP " + connInfo.statusCode +
-                        " (Redirecionamento). O site encontra-se ATIVO.");
+            if (isAdult) {
+                result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
+                result.setRiskLevel(RiskLevel.YELLOW);
+                result.setExplanationTitle("ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
+                result.setExplanationBody("CATEGORIA CONTEÚDO ADULTO: O endereço analisado foi classificado na categoria de CONTEÚDO ADULTO / PORNOGRÁFICO. Esta rotulagem é restrita à natureza do conteúdo e se distingue expressamente de golpes bancários ou malwares.");
             } else {
-                result.addTechnicalEvidence("CONEXÃO HTTPS ATIVA: O servidor respondeu com certificado SSL/TLS funcional (HTTP " + connInfo.statusCode + ").");
+                result.setRiskLevel(RiskLevel.YELLOW);
+                result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
+                result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção (ex: encurtador de link, subdomínio atípico, ausência de HTTPS ou redirecionamentos). Confirme a fonte antes de navegar.");
             }
-        } else if (connInfo.hasHttp) {
-            if (connInfo.statusCode == 403 || connInfo.statusCode == 405) {
-                result.addTechnicalEvidence("ATENÇÃO: O servidor respondeu via HTTP com código " + connInfo.statusCode +
-                        " (Acesso restrito / Bloqueio de sonda automatizada). O site encontra-se ATIVO.");
-            } else {
-                result.addTechnicalEvidence("ATENÇÃO: O servidor respondeu apenas em HTTP sem SSL/TLS criptografado (HTTP " + connInfo.statusCode + ").");
-            }
-        }
-
-        if (!connInfo.hasHttps) {
-            riskScore += 1;
-        }
-
-        // 9. CONSOLIDAÇÃO DO NÍVEL DE ALERTA E EXPLICAÇÃO
-        if (result.getCategory() == AnalysisResult.Category.GOLPE_FRAUDE_MALWARE || riskScore >= 3) {
-            result.setRiskLevel(RiskLevel.RED);
-            if (result.getCategory() != AnalysisResult.Category.GOLPE_FRAUDE_MALWARE) {
-                result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
-            }
-            result.setExplanationTitle("ALERTA VERMELHO: GOLPE / FRAUDE / MALWARE DETECTADO");
-            result.setExplanationBody("ATENÇÃO MÁXIMA: Foram identificadas evidências concretas de engenharia social, golpe financeiro ou características maliciosas combinadas. Não insira senhas, dados bancários ou códigos de verificação neste endereço.");
-        } else if (result.getCategory() == AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO) {
-            result.setRiskLevel(RiskLevel.YELLOW);
-            result.setExplanationTitle("ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
-            result.setExplanationBody("CATEGORIA CONTEÚDO ADULTO: O endereço analisado foi classificado na categoria de CONTEÚDO ADULTO / PORNOGRÁFICO. Esta rotulagem é restrita à natureza do conteúdo e se distingue expressamente de golpes bancários ou malwares, exigindo atenção quanto à privacidade e restrição de idade.");
-        } else if (riskScore >= 1) {
-            result.setRiskLevel(RiskLevel.YELLOW);
-            result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
-            result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem cautela (ex: ausência de HTTPS, encurtador de link ou estrutura de subdomínio incomum). Confirmar a fonte antes de navegar.");
         } else {
             result.setRiskLevel(RiskLevel.GREEN);
             result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
             result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
-            result.setExplanationBody("VERIFICAÇÃO OK: Não foram encontrados indícios técnicos de golpes, phishing, malwares ou conteúdo adulto nas análises do domínio.");
+            result.setExplanationBody("VERIFICAÇÃO OK: Não foram encontrados indícios técnicos de golpes, imitações, malwares ou conteúdo adulto nas análises do domínio.");
             if (result.getTechnicalEvidences().isEmpty()) {
                 result.addTechnicalEvidence("Domínio acessível, com estrutura normal e ausência de padrões suspeitos conhecidos.");
+            }
+        }
+
+        // Registra detalhes da conexão HTTPS/HTTP
+        if (connInfo.exists) {
+            if (connInfo.hasHttps) {
+                result.addTechnicalEvidence("CONEXÃO HTTPS ATIVA: O servidor respondeu com certificado SSL/TLS funcional (HTTP " + connInfo.statusCode + ").");
+            } else if (connInfo.hasHttp) {
+                result.addTechnicalEvidence("ATENÇÃO: O servidor respondeu apenas em HTTP sem SSL/TLS criptografado (HTTP " + connInfo.statusCode + ").");
             }
         }
 
@@ -246,9 +436,285 @@ public class UrlAnalyzer {
     }
 
     /**
-     * Normaliza a entrada extraindo o host sem exigência de http:// ou https:// ao digitar.
+     * Calcula a distância Levenshtein para Typosquatting.
      */
-    private static String extractHost(String rawInput) {
+    public static int levenshteinDistance(String s1, String s2) {
+        if (s1 == null || s2 == null) return Integer.MAX_VALUE;
+        int len1 = s1.length();
+        int len2 = s2.length();
+        int[][] dp = new int[len1 + 1][len2 + 1];
+
+        for (int i = 0; i <= len1; i++) dp[i][0] = i;
+        for (int j = 0; j <= len2; j++) dp[0][j] = j;
+
+        for (int i = 1; i <= len1; i++) {
+            for (int j = 1; j <= len2; j++) {
+                int cost = (s1.charAt(i - 1) == s2.charAt(j - 1)) ? 0 : 1;
+                dp[i][j] = Math.min(
+                        Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1),
+                        dp[i - 1][j - 1] + cost
+                );
+            }
+        }
+        return dp[len1][len2];
+    }
+
+    private static String normalizeVisualConfusables(String str) {
+        if (str == null) return "";
+        return str.toLowerCase(Locale.US)
+                .replace('0', 'o')
+                .replace('1', 'i')
+                .replace('3', 'e')
+                .replace('4', 'a')
+                .replace('5', 's')
+                .replace('@', 'a')
+                .replace('$', 's');
+    }
+
+    private static String checkTyposquatting(String hostWithoutWww) {
+        if (hostWithoutWww == null || hostWithoutWww.isEmpty()) return null;
+        if (isOfficialDomainOrSubdomain(hostWithoutWww)) return null;
+
+        String lower = hostWithoutWww.toLowerCase(Locale.US);
+        String[] parts = lower.split("\\.");
+        if (parts.length < 2) return null;
+
+        String sld = parts[parts.length - 2];
+        if (sld.length() < 3) return null;
+
+        String[] sldTokens = sld.split("[-_]");
+        for (String token : sldTokens) {
+            if (token.length() < 3) continue;
+            String normalizedToken = normalizeVisualConfusables(token);
+
+            for (String officialSld : OFFICIAL_SLDS) {
+                if (officialSld.equals(token)) continue;
+
+                if (normalizedToken.equals(officialSld)) {
+                    return officialSld + " (Substituição visual l33t/homógrada em '" + token + "')";
+                }
+
+                int dist = levenshteinDistance(normalizedToken, officialSld);
+                if (dist >= 1 && dist <= 2 && Math.abs(token.length() - officialSld.length()) <= 2) {
+                    return officialSld + " (Distância Levenshtein: " + dist + " em '" + token + "')";
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean checkDeceptiveWwwSubdomain(String host) {
+        if (host == null) return false;
+        String lower = host.toLowerCase(Locale.US);
+        if (isOfficialDomainOrSubdomain(lower)) return false;
+
+        return lower.contains("www.gov.br.") || lower.contains("www-gov-br") || (lower.startsWith("www.") && lower.split("\\.").length >= 4);
+    }
+
+    private static String checkBrandStuffingInSubdomain(String hostWithoutWww) {
+        if (hostWithoutWww == null) return null;
+        if (isOfficialDomainOrSubdomain(hostWithoutWww)) return null;
+
+        String lower = hostWithoutWww.toLowerCase(Locale.US);
+        String[] parts = lower.split("\\.");
+        if (parts.length < 3) return null;
+
+        for (int i = 0; i < parts.length - 2; i++) {
+            String sub = parts[i];
+            for (String brand : TARGETED_TERMS) {
+                if (sub.equals(brand) || sub.contains("-" + brand) || sub.contains(brand + "-")) {
+                    return brand + " em subdomínio '" + sub + "'";
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isFreeHostingPlatform(String hostWithoutWww) {
+        if (hostWithoutWww == null) return false;
+        String lower = hostWithoutWww.toLowerCase(Locale.US);
+        for (String freeDom : FREE_HOSTING_DOMAINS) {
+            if (lower.endsWith("." + freeDom) || lower.equals(freeDom)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkUrlObfuscationAndPorts(String rawInput, String host, AnalysisResult result) {
+        if (rawInput == null) return;
+
+        if (rawInput.contains("%25") || rawInput.contains("%2520") || rawInput.contains("%252f") || rawInput.contains("%255c")) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: OFUSCAÇÃO / DUPLA CODIFICAÇÃO URL - Uso de dupla codificação (%25) para burlar filtros de segurança.");
+        }
+
+        if (rawInput.contains("%20") || rawInput.contains("\\") || hasControlChars(rawInput)) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: OFUSCAÇÃO DE CARACTERES - Uso de espaços codificados (%20), barras invertidas (\\) ou caracteres de controle.");
+        }
+
+        if (rawInput.contains(":")) {
+            Pattern portPattern = Pattern.compile("https?://[^/]+:(\\d+)", Pattern.CASE_INSENSITIVE);
+            Matcher portMatcher = portPattern.matcher(rawInput);
+            if (portMatcher.find()) {
+                String portStr = portMatcher.group(1);
+                int port = Integer.parseInt(portStr);
+                if (port != 80 && port != 443) {
+                    result.addTechnicalEvidence("INDICADOR TÉCNICO: PORTA ATÍPICA - A URL especifica porta não padrão (:" + port + ").");
+                }
+            }
+        }
+    }
+
+    private static boolean hasControlChars(String str) {
+        if (str == null) return false;
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c < 32 && c != '\n' && c != '\r' && c != '\t') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void checkSuspiciousQueryParams(String rawInput, AnalysisResult result) {
+        if (rawInput == null || !rawInput.contains("?")) return;
+
+        String lower = rawInput.toLowerCase(Locale.US);
+
+        String[] redirectParams = {"redirect=", "url=", "next=", "goto=", "return=", "dest=", "link=", "to=", "target="};
+        for (String param : redirectParams) {
+            if (lower.contains("?" + param) || lower.contains("&" + param)) {
+                result.addTechnicalEvidence("INDICADOR TÉCNICO: PARÂMETRO DE REDIRECIONAMENTO ABERTO (Open Redirect) - Parâmetro '" + param.replace("=", "") + "' detectado na URL.");
+                break;
+            }
+        }
+
+        Pattern base64ParamPattern = Pattern.compile("[?&](?:token|data|payload|auth|enc|user|id|ref)=([a-zA-Z0-9_-]{32,})", Pattern.CASE_INSENSITIVE);
+        Matcher b64Matcher = base64ParamPattern.matcher(rawInput);
+        if (b64Matcher.find()) {
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: PARÂMETRO BASE64 EXTENSO - Parâmetro de consulta contém payload/token de grande extensão (" + b64Matcher.group(1).substring(0, Math.min(16, b64Matcher.group(1).length())) + "...).");
+        }
+
+        String[] pkgExts = {".apk", ".xapk", ".apks", ".exe", ".msi", ".zip", ".scr", ".bat", ".cmd", ".pif", ".vbs", ".iso"};
+        for (String ext : pkgExts) {
+            if (lower.contains(ext) && (lower.contains("download") || lower.contains("get") || lower.contains("file") || lower.contains("app") || lower.contains("instal"))) {
+                result.addTechnicalEvidence("INDICADOR TÉCNICO: GATILHO DE DOWNLOAD DE EXECUTÁVEL/APK - A URL aponta para download direto de arquivo executável/pacote (" + ext + ").");
+                break;
+            }
+        }
+    }
+
+    public static RedirectChainResult traceHttpRedirectChain(String initialUrl) {
+        RedirectChainResult result = new RedirectChainResult();
+        if (initialUrl == null || initialUrl.trim().isEmpty()) return result;
+
+        String currentUrl = initialUrl.trim();
+        if (!currentUrl.startsWith("http://") && !currentUrl.startsWith("https://")) {
+            currentUrl = "https://" + currentUrl;
+        }
+
+        String initialHost = extractHost(currentUrl);
+
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(currentUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+                conn.setRequestProperty("Pragma", "no-cache");
+                conn.setConnectTimeout(NETWORK_TIMEOUT_MS);
+                conn.setReadTimeout(NETWORK_TIMEOUT_MS);
+                conn.setInstanceFollowRedirects(false);
+                conn.setRequestMethod("HEAD");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+                int responseCode = conn.getResponseCode();
+                if (responseCode >= 300 && responseCode < 400) {
+                    String location = conn.getHeaderField("Location");
+                    if (location == null || location.isEmpty()) break;
+
+                    URL nextUrlObj = new URL(new URL(currentUrl), location);
+                    String nextUrl = nextUrlObj.toString();
+
+                    result.hops.add("Salto " + (hop + 1) + " (HTTP " + responseCode + "): " + currentUrl + " -> " + nextUrl);
+
+                    String nextHost = extractHost(nextUrl);
+
+                    if (!initialHost.equalsIgnoreCase(nextHost)) {
+                        result.redirectsToDifferentDomain = true;
+                    }
+                    if (isDirectIpAddress(nextHost)) {
+                        result.redirectsToIp = true;
+                    }
+                    if (nextUrl.startsWith("http://") && currentUrl.startsWith("https://")) {
+                        result.redirectsToInsecureHttp = true;
+                    }
+
+                    String nextLower = nextUrl.toLowerCase(Locale.US);
+                    if (nextLower.endsWith(".apk") || nextLower.endsWith(".xapk") || nextLower.endsWith(".exe") || nextLower.endsWith(".msi") || nextLower.endsWith(".zip")) {
+                        result.redirectsToDirectDownload = true;
+                    }
+
+                    currentUrl = nextUrl;
+                } else {
+                    break;
+                }
+            } catch (Exception e) {
+                break;
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                }
+            }
+        }
+
+        result.finalUrl = currentUrl;
+        return result;
+    }
+
+    public static boolean checkDeceptiveOrLookalikeTarget(String hostWithoutWww) {
+        if (hostWithoutWww == null || hostWithoutWww.isEmpty()) return false;
+        if (isOfficialDomainOrSubdomain(hostWithoutWww)) return false;
+
+        String lowerHost = hostWithoutWww.toLowerCase(Locale.US);
+
+        String[] labels = lowerHost.split("\\.");
+        for (String label : labels) {
+            if (label.isEmpty()) continue;
+            for (String term : TARGETED_TERMS) {
+                if (containsTargetedTerm(label, term)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsTargetedTerm(String label, String term) {
+        if (label.equals(term)) return true;
+
+        String[] parts = label.split("-|_");
+        for (String p : parts) {
+            if (p.equals(term)) return true;
+        }
+
+        if (label.contains(term)) {
+            if ("pix".equals(term) && (label.contains("pixel") || label.contains("pixabay") || label.contains("pixar"))) {
+                return false;
+            }
+            if ("banco".equals(term) && label.contains("bancodeimagens")) {
+                return false;
+            }
+            if ("gov".equals(term) && (label.contains("govern") || label.contains("governor"))) {
+                return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public static String extractHost(String rawInput) {
         String lower = rawInput.toLowerCase(Locale.US).trim();
         if (lower.startsWith("https://")) {
             lower = lower.substring(8);
@@ -270,10 +736,6 @@ public class UrlAnalyzer {
         return lower;
     }
 
-    /**
-     * Executa teste real de conectividade em segundo plano:
-     * Tenta HTTPS (HEAD + fallback GET). Se falhar sem DNS error, tenta HTTP (HEAD + fallback GET).
-     */
     private static ConnectivityInfo checkRealConnectivity(String host) {
         ConnectivityInfo info = new ConnectivityInfo();
         if (host == null || host.isEmpty()) {
@@ -282,7 +744,6 @@ public class UrlAnalyzer {
             return info;
         }
 
-        // 1. Tenta HTTPS primeiro (HEAD e fallback GET)
         ProbeResult httpsResult = probeUrl("https://" + host);
         if (httpsResult.dnsFailed) {
             info.exists = false;
@@ -305,7 +766,6 @@ public class UrlAnalyzer {
             return info;
         }
 
-        // 2. Tenta HTTP se o HTTPS não respondeu (HEAD e fallback GET)
         ProbeResult httpResult = probeUrl("http://" + host);
         if (httpResult.dnsFailed) {
             info.exists = false;
@@ -329,25 +789,23 @@ public class UrlAnalyzer {
             return info;
         }
 
-        // Nem HTTPS nem HTTP responderam (e não foi erro de DNS)
         info.exists = false;
-        info.dnsResolved = true; // DNS funcionou, mas a porta/servidor não respondeu
+        info.dnsResolved = true;
         info.reason = ConnectivityInfo.Reason.NETWORK_TIMEOUT_OR_FAILURE;
         info.errorMessage = "Servidor não respondeu a conexões na web (Timeout de 3s / Falha de rede)";
         return info;
     }
 
-    /**
-     * Sonda uma URL enviando requisição HEAD e realizando fallback para GET leve em caso de recusa/bloqueio.
-     */
     private static ProbeResult probeUrl(String urlStr) {
         ProbeResult result = new ProbeResult();
 
-        // 1. Tenta HEAD
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setConnectTimeout(NETWORK_TIMEOUT_MS);
             conn.setReadTimeout(NETWORK_TIMEOUT_MS);
             conn.setRequestMethod("HEAD");
@@ -366,17 +824,18 @@ public class UrlAnalyzer {
         } catch (SocketTimeoutException e) {
             result.timedOut = true;
         } catch (Exception ignored) {
-            // Rejeição de HEAD ou falha de SSL - prossegue para fallback GET leve
         } finally {
             if (conn != null) {
                 try { conn.disconnect(); } catch (Exception ignored) {}
             }
         }
 
-        // 2. Fallback: GET leve (HEAD pode ser bloqueado por servidores ou firewalls)
         try {
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setConnectTimeout(NETWORK_TIMEOUT_MS);
             conn.setReadTimeout(NETWORK_TIMEOUT_MS);
             conn.setRequestMethod("GET");
@@ -414,7 +873,6 @@ public class UrlAnalyzer {
         if (hostParts == null || hostParts.length < 4) return false;
         if (isDirectIpAddress(hostWithoutWww)) return false;
 
-        // Trata TLDs de duas partes ex: com.br
         String suffix = hostParts[hostParts.length - 2] + "." + hostParts[hostParts.length - 1];
         if (DOUBLE_TLDS.contains(suffix.toLowerCase(Locale.US))) {
             return hostParts.length >= 5;
@@ -422,9 +880,6 @@ public class UrlAnalyzer {
         return true;
     }
 
-    /**
-     * Verifica padrões estritos de GOLPE / FRAUDE / MALWARE com regex \b e whitelist.
-     */
     private static boolean checkScamPatternsWithAntiFalsePositive(String fullInput, AnalysisResult result) {
         String lowerInput = fullInput.toLowerCase(Locale.US);
         boolean detected = false;
@@ -453,7 +908,6 @@ public class UrlAnalyzer {
             }
         }
 
-        // Tokens curtos isolados: \bmod\b, \bxx\b, \bxxx\b
         String[] shortTokens = {"mod", "xx", "xxx"};
         for (String token : shortTokens) {
             Pattern pattern = Pattern.compile("\\b" + Pattern.quote(token) + "\\b", Pattern.CASE_INSENSITIVE);
@@ -470,11 +924,21 @@ public class UrlAnalyzer {
         return detected;
     }
 
-    /**
-     * Verifica padrões de CONTEÚDO ADULTO / PORNOGRÁFICO com distinção clara de fraudes bancárias.
-     */
     private static boolean checkAdultContentPatternsWithAntiFalsePositive(String fullInput, String tld, AnalysisResult result) {
         String lowerInput = fullInput.toLowerCase(Locale.US);
+
+        if (assetAdultDomains != null && !assetAdultDomains.isEmpty()) {
+            String domain = result.getNormalizedDomain();
+            if (domain != null) {
+                String lowerDomain = domain.toLowerCase(Locale.US);
+                for (String adultDom : assetAdultDomains) {
+                    if (lowerDomain.equals(adultDom) || lowerDomain.endsWith("." + adultDom)) {
+                        result.addTechnicalEvidence("CONTEÚDO ADULTO: Domínio consta na lista cadastrada de domínios adultos (adult_domains.txt): " + adultDom + ".");
+                        return true;
+                    }
+                }
+            }
+        }
 
         if (ADULT_TLDS.contains(tld)) {
             result.addTechnicalEvidence("CONTEÚDO ADULTO: Domínio utiliza TLD específico de conteúdo adulto (." + tld + ").");
@@ -503,24 +967,18 @@ public class UrlAnalyzer {
         return false;
     }
 
-    /**
-     * Valida se o termo encontrado faz parte de alguma palavra benigna legítima.
-     */
     private static boolean isWordInBenignWhitelist(String matchedToken, String fullText) {
         String[] words = fullText.split("[^a-zA-Z0-9_]");
         for (String word : words) {
             if (word.contains(matchedToken)) {
                 if (BENIGN_WHITELIST.contains(word.toLowerCase(Locale.US))) {
-                    return true; // É palavra inocente como "modelo", "modal", "contexto", "sexta", "fixo", etc.
+                    return true;
                 }
             }
         }
         return false;
     }
 
-    /**
-     * Preenche a base de fontes offline oficiais.
-     */
     private static void populateOfflineSources(AnalysisResult result) {
         result.addOfflineSource(new SourceStatus(
                 "CERT.br",
@@ -550,24 +1008,6 @@ public class UrlAnalyzer {
                 "Polícia Federal / Delegacias Cibernéticas",
                 SourceStatus.StatusType.INFO,
                 "Protocolos de identificação e registro de crimes virtuais, estelionato digital e invasão de dispositivo."
-        ));
-
-        result.addOfflineSource(new SourceStatus(
-                "Google Safe Browsing & Play Protect",
-                SourceStatus.StatusType.INFO,
-                "Critérios de arquitetura e reputação oficial para avaliação de domínios e arquivos Android."
-        ));
-
-        result.addOfflineSource(new SourceStatus(
-                "Abuse.ch / URLhaus",
-                SourceStatus.StatusType.INFO,
-                "Base global colaborativa de inteligência contra distribuição de malware e phishing ativo."
-        ));
-
-        result.addOfflineSource(new SourceStatus(
-                "PhishTank / OpenPhish",
-                SourceStatus.StatusType.INFO,
-                "Bases oficiais de rastreamento comunitário de URLs de Phishing reportadas."
         ));
     }
 }

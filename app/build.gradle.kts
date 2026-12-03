@@ -15,9 +15,7 @@ plugins {
 
 android {
     namespace = "br.com.esseappsiteeseguro.app"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 36
 
     buildFeatures {
         buildConfig = true
@@ -26,7 +24,7 @@ android {
     defaultConfig {
         applicationId = "br.com.esseappsiteeseguro.app"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -34,10 +32,20 @@ android {
 
         buildConfigField("String", "GOOGLE_SAFE_BROWSING_API_KEY", "\"$googleSafeBrowsingApiKey\"")
         buildConfigField("String", "URLHAUS_AUTH_KEY", "\"$urlhausAuthKey\"")
+        buildConfigField("String", "BACKEND_CHECK_URL", "\"https://esseappousiteseguro-api.esseappousiteseguro.workers.dev\"")
     }
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            buildConfigField("String", "GOOGLE_SAFE_BROWSING_API_KEY", "\"\"")
+            buildConfigField("String", "URLHAUS_AUTH_KEY", "\"\"")
+            buildConfigField("String", "BACKEND_CHECK_URL", "\"https://esseappousiteseguro-api.esseappousiteseguro.workers.dev\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

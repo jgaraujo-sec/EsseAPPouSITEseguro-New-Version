@@ -1,6 +1,11 @@
 <resources>
-    <string name="app_name">Esse APP ou SITE é seguro</string>
+    <string name="app_name">Esse APP ou Site é seguro?</string>
+    <string name="app_launcher_label">App/site seguro</string>
+    <string name="launcher_name">App/site seguro</string>
     <string name="app_subtitle">Análise Técnica Anti-Golpe &amp; Verificação de Apps e Sites</string>
     <string name="dev_signature">Desenvolvido por Jeovane G. Araújo</string>
-    <string name="terms_of_service">Termos de Serviço &amp; Isenção de Responsabilidade</string>
+    <string name="terms_of_service">Termos de Serviço &amp; Política de Privacidade</string>
+    <string name="what_app_verifies">O que o app verifica</string>
+    <string name="notice_title">Aviso</string>
+    <string name="notice_dismiss">Entendi</string>
 </resources>

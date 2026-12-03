@@ -1,16 +1,36 @@
 package br.com.esseappsiteeseguro.app;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.Html;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.json.JSONObject;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -18,6 +38,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.text.HtmlCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -30,6 +51,7 @@ import br.com.esseappsiteeseguro.app.analyzer.ApkAnalyzer;
 import br.com.esseappsiteeseguro.app.analyzer.OnlineSourcesChecker;
 import br.com.esseappsiteeseguro.app.analyzer.UrlAnalyzer;
 import br.com.esseappsiteeseguro.app.dialog.TermsDialog;
+import br.com.esseappsiteeseguro.app.dialog.WhatAppVerifiesDialog;
 import br.com.esseappsiteeseguro.app.model.AnalysisResult;
 import br.com.esseappsiteeseguro.app.model.RiskLevel;
 import br.com.esseappsiteeseguro.app.model.SourceStatus;
@@ -43,8 +65,10 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
+    private ScrollView mainScroll;
     private TextInputEditText etUrlInput;
     private MaterialButton btnAnalyzeUrl;
+    private MaterialButton btnPasteUrl;
     private MaterialButton btnSelectApk;
 
     private LinearLayout layoutProgress;
@@ -59,6 +83,14 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAlertBannerTitle;
     private TextView tvAlertBannerSubtitle;
     private TextView tvExplanationText;
+
+    private MaterialButton btnCopyDiagnostic;
+    private MaterialButton btnToggleTechnicalDetails;
+    private LinearLayout layoutTechnicalDetails;
+    private TextView tvEvidencesNetworkDns;
+    private TextView tvEvidencesReputation;
+    private TextView tvEvidencesApkPackage;
+
     private TextView tvTechnicalEvidences;
     private TextView tvOfflineSourcesBlock;
     private TextView tvOnlineSourcesBlock;
@@ -70,7 +102,11 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton btnOfficialBcb;
     private MaterialButton btnOfficialPf;
 
+    private TextView tvWhatAppVerifiesLink;
     private TextView tvTermsOfServiceLink;
+
+    private AnalysisResult lastResult;
+    private long currentAnalysisId = 0L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -87,9 +123,9 @@ public class MainActivity extends AppCompatActivity {
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_main);
 
-        View mainView = findViewById(R.id.mainScroll);
-        if (mainView != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(mainView, (v, insets) -> {
+        mainScroll = findViewById(R.id.mainScroll);
+        if (mainScroll != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(mainScroll, (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
                 v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
                 return insets;
@@ -98,11 +134,41 @@ public class MainActivity extends AppCompatActivity {
 
         initViews();
         setupListeners();
+        handleIncomingIntent(getIntent());
+        fetchAppNotice();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        String type = intent.getType();
+
+        if (Intent.ACTION_SEND.equals(action) && type != null && type.startsWith("text/")) {
+            String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
+            if (sharedText == null || sharedText.trim().isEmpty()) {
+                sharedText = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+            }
+            if (sharedText != null && !sharedText.trim().isEmpty()) {
+                String extractedUrl = UrlAnalyzer.extractFirstUrlOrDomain(sharedText);
+                if (!extractedUrl.isEmpty()) {
+                    etUrlInput.setText(extractedUrl);
+                    startUrlAnalysis();
+                }
+            }
+        }
     }
 
     private void initViews() {
         etUrlInput = findViewById(R.id.etUrlInput);
         btnAnalyzeUrl = findViewById(R.id.btnAnalyzeUrl);
+        btnPasteUrl = findViewById(R.id.btnPasteUrl);
         btnSelectApk = findViewById(R.id.btnSelectApk);
 
         layoutProgress = findViewById(R.id.layoutProgress);
@@ -117,6 +183,14 @@ public class MainActivity extends AppCompatActivity {
         tvAlertBannerTitle = findViewById(R.id.tvAlertBannerTitle);
         tvAlertBannerSubtitle = findViewById(R.id.tvAlertBannerSubtitle);
         tvExplanationText = findViewById(R.id.tvExplanationText);
+
+        btnCopyDiagnostic = findViewById(R.id.btnCopyDiagnostic);
+        btnToggleTechnicalDetails = findViewById(R.id.btnToggleTechnicalDetails);
+        layoutTechnicalDetails = findViewById(R.id.layoutTechnicalDetails);
+        tvEvidencesNetworkDns = findViewById(R.id.tvEvidencesNetworkDns);
+        tvEvidencesReputation = findViewById(R.id.tvEvidencesReputation);
+        tvEvidencesApkPackage = findViewById(R.id.tvEvidencesApkPackage);
+
         tvTechnicalEvidences = findViewById(R.id.tvTechnicalEvidences);
         tvOfflineSourcesBlock = findViewById(R.id.tvOfflineSourcesBlock);
         tvOnlineSourcesBlock = findViewById(R.id.tvOnlineSourcesBlock);
@@ -128,15 +202,19 @@ public class MainActivity extends AppCompatActivity {
         btnOfficialBcb = findViewById(R.id.btnOfficialBcb);
         btnOfficialPf = findViewById(R.id.btnOfficialPf);
 
+        tvWhatAppVerifiesLink = findViewById(R.id.tvWhatAppVerifiesLink);
         tvTermsOfServiceLink = findViewById(R.id.tvTermsOfServiceLink);
     }
 
     private void setupListeners() {
         btnAnalyzeUrl.setOnClickListener(v -> startUrlAnalysis());
 
+        if (btnPasteUrl != null) {
+            btnPasteUrl.setOnClickListener(v -> pasteLinkFromClipboard());
+        }
+
         btnSelectApk.setOnClickListener(v -> {
             try {
-                // Prioriza selecionar pacotes Android (.apk)
                 apkPickerLauncher.launch("application/vnd.android.package-archive");
             } catch (Exception e) {
                 try {
@@ -147,7 +225,24 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Ação manual de limpeza do alerta/resultado
+        if (btnToggleTechnicalDetails != null) {
+            btnToggleTechnicalDetails.setOnClickListener(v -> {
+                if (layoutTechnicalDetails != null) {
+                    if (layoutTechnicalDetails.getVisibility() == View.VISIBLE) {
+                        layoutTechnicalDetails.setVisibility(View.GONE);
+                        btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
+                    } else {
+                        layoutTechnicalDetails.setVisibility(View.VISIBLE);
+                        btnToggleTechnicalDetails.setText("Ocultar detalhes técnicos (para especialistas)");
+                    }
+                }
+            });
+        }
+
+        if (btnCopyDiagnostic != null) {
+            btnCopyDiagnostic.setOnClickListener(v -> copyDiagnosticToClipboard());
+        }
+
         if (btnClearResult != null) {
             btnClearResult.setOnClickListener(v -> clearResultAndAlerts());
         }
@@ -156,57 +251,123 @@ public class MainActivity extends AppCompatActivity {
             btnClearSizeBlocked.setOnClickListener(v -> clearResultAndAlerts());
         }
 
-        // Links de Botões Diretos para Órgãos Oficiais
+        // Links diretos para órgãos oficiais (URLs oficiais ativas)
         btnOfficialCertBr.setOnClickListener(v -> openExternalUrl("https://cert.br/"));
         btnOfficialConsumidorGov.setOnClickListener(v -> openExternalUrl("https://www.consumidor.gov.br/"));
         btnOfficialAnatel.setOnClickListener(v -> openExternalUrl("https://www.gov.br/anatel/"));
-        btnOfficialBcb.setOnClickListener(v -> openExternalUrl("https://www.bcb.gov.br/meubancocentral/alerta-golpes"));
+        btnOfficialBcb.setOnClickListener(v -> openExternalUrl("https://www.bcb.gov.br"));
         btnOfficialPf.setOnClickListener(v -> openExternalUrl("https://www.gov.br/pf/pt-br"));
 
-        // Rodapé: Termos de Serviço
-        tvTermsOfServiceLink.setOnClickListener(v -> TermsDialog.showTermsDialog(this));
+        // Rodapé: O que o app verifica & Termos de Serviço
+        if (tvWhatAppVerifiesLink != null) {
+            tvWhatAppVerifiesLink.setOnClickListener(v -> WhatAppVerifiesDialog.showDialog(this));
+        }
+        if (tvTermsOfServiceLink != null) {
+            tvTermsOfServiceLink.setOnClickListener(v -> TermsDialog.showTermsDialog(this));
+        }
+    }
+
+    /**
+     * Lê a área de transferência, extrai a URL e inicia a análise.
+     */
+    private void pasteLinkFromClipboard() {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClip() != null && clipboard.getPrimaryClip().getItemCount() > 0) {
+                CharSequence clipText = clipboard.getPrimaryClip().getItemAt(0).getText();
+                if (clipText != null && clipText.length() > 0) {
+                    String extracted = UrlAnalyzer.extractFirstUrlOrDomain(clipText.toString());
+                    if (!extracted.isEmpty()) {
+                        etUrlInput.setText(extracted);
+                        Toast.makeText(this, "Link colado com sucesso!", Toast.LENGTH_SHORT).show();
+                        startUrlAnalysis();
+                        return;
+                    }
+                }
+            }
+            Toast.makeText(this, "Nenhum link ou texto encontrado na área de transferência.", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Não foi possível acessar a área de transferência.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
      * Inicia a análise técnica da URL / Domínio informada.
      */
     private void startUrlAnalysis() {
-        String input = etUrlInput.getText() != null ? etUrlInput.getText().toString().trim() : "";
+        String rawInput = etUrlInput.getText() != null ? etUrlInput.getText().toString().trim() : "";
+        String input = UrlAnalyzer.extractFirstUrlOrDomain(rawInput);
         if (input.isEmpty()) {
             Toast.makeText(this, "Por favor, informe uma URL ou domínio para verificar.", Toast.LENGTH_SHORT).show();
             return;
         }
 
+        if (!input.equals(rawInput)) {
+            etUrlInput.setText(input);
+        }
+
         clearResultAndAlerts();
+        final long requestId = currentAnalysisId;
+
         showProgress("Analisando estrutura de URL, domínio e reputação online...");
+        setInputControlsEnabled(false);
 
         executor.execute(() -> {
-            AnalysisResult result = UrlAnalyzer.analyzeUrl(input);
-            List<SourceStatus> onlineStatusList = OnlineSourcesChecker.performOnlineChecks(MainActivity.this, result);
-            for (SourceStatus os : onlineStatusList) {
-                result.addOnlineSource(os);
-            }
+            if (requestId != currentAnalysisId) return;
+            try {
+                AnalysisResult result = UrlAnalyzer.analyzeUrl(MainActivity.this, input);
+                if (requestId != currentAnalysisId) return;
 
-            mainHandler.post(() -> {
-                hideProgress();
-                displayResult(result);
-            });
+                List<SourceStatus> initialOnline = OnlineSourcesChecker.getInitialOnlineSources(AnalysisResult.TargetType.URL_DOMAIN);
+                for (SourceStatus ss : initialOnline) {
+                    result.addOnlineSource(ss);
+                }
+
+                runOnUiThread(() -> {
+                    if (requestId != currentAnalysisId) return;
+                    displayResult(result);
+                });
+
+                List<SourceStatus> realOnline = OnlineSourcesChecker.performOnlineChecks(MainActivity.this, result, updatedStatus -> {
+                    runOnUiThread(() -> {
+                        if (requestId != currentAnalysisId) return;
+                        updateOnlineSourceInResult(result, updatedStatus);
+                        displayResult(result);
+                    });
+                });
+
+                runOnUiThread(() -> {
+                    if (requestId != currentAnalysisId) return;
+                    result.getOnlineSources().clear();
+                    for (SourceStatus ss : realOnline) {
+                        result.addOnlineSource(ss);
+                    }
+                    displayResult(result);
+                    hideProgress();
+                    setInputControlsEnabled(true);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (requestId != currentAnalysisId) return;
+                    hideProgress();
+                    setInputControlsEnabled(true);
+                    Toast.makeText(MainActivity.this, "Falha na verificação online: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
         });
     }
 
     /**
      * Callback acionado ao selecionar um arquivo APK.
-     * BLOQUEIA IMEDIATAMENTE antes de qualquer leitura se o tamanho ultrapassar 250 MB (262.144.000 bytes)
-     * ou se o arquivo não for um APK válido.
      */
     private void onApkSelected(Uri uri) {
         if (uri == null) return;
 
         clearResultAndAlerts();
+        final long requestId = currentAnalysisId;
 
         String fileName = getFileNameFromUri(uri);
 
-        // Validação da extensão / tipo de pacote APK
         if (!fileName.isEmpty()) {
             String lowerName = fileName.toLowerCase(Locale.US);
             if (!lowerName.endsWith(".apk") && !isApkMimeType(uri)) {
@@ -218,28 +379,67 @@ public class MainActivity extends AppCompatActivity {
         // 1. CHECAGEM DE TAMANHO COM BLOQUEIO IMEDIATO PRÉ-LEITURA (> 250 MB)
         long fileSize = FileSizeUtil.getUriFileSize(this, uri);
         if (FileSizeUtil.isExceedingSizeLimit(fileSize)) {
-            // BLOQUEIA IMEDIATAMENTE ANTES DE ABRIR OU LER QUALQUER FLUXO DE DADOS!
             showSizeBlockedAlert(fileSize);
             showSizeBlockedDialog(fileSize);
             return;
         }
 
-        // 2. Se o tamanho for <= 250 MB, executa a verificação técnica na Thread secundária
         String progressMsg = String.format(Locale.getDefault(), "Processando hash SHA-256 e permissões do APK (%s)...", FileSizeUtil.formatFileSize(fileSize));
         showProgress(progressMsg);
+        setInputControlsEnabled(false);
 
         executor.execute(() -> {
-            AnalysisResult result = ApkAnalyzer.analyzeApk(MainActivity.this, uri, fileName);
-            List<SourceStatus> onlineStatusList = OnlineSourcesChecker.performOnlineChecks(MainActivity.this, result);
-            for (SourceStatus os : onlineStatusList) {
-                result.addOnlineSource(os);
+            if (requestId != currentAnalysisId) return;
+            try {
+                AnalysisResult result = ApkAnalyzer.analyzeApk(MainActivity.this, uri, fileName);
+                runOnUiThread(() -> {
+                    if (requestId != currentAnalysisId) return;
+                    displayResult(result);
+                    hideProgress();
+                    setInputControlsEnabled(true);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (requestId != currentAnalysisId) return;
+                    hideProgress();
+                    setInputControlsEnabled(true);
+                    Toast.makeText(MainActivity.this, "Falha na verificação do APK: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
             }
-
-            mainHandler.post(() -> {
-                hideProgress();
-                displayResult(result);
-            });
         });
+    }
+
+    private void setInputControlsEnabled(boolean enabled) {
+        if (btnAnalyzeUrl != null) btnAnalyzeUrl.setEnabled(enabled);
+        if (btnPasteUrl != null) btnPasteUrl.setEnabled(enabled);
+        if (btnSelectApk != null) btnSelectApk.setEnabled(enabled);
+    }
+
+    private void updateOnlineSourceInResult(AnalysisResult result, SourceStatus updated) {
+        if (result == null || updated == null) return;
+        List<SourceStatus> list = result.getOnlineSources();
+        boolean replaced = false;
+        for (int i = 0; i < list.size(); i++) {
+            String existingName = list.get(i).getSourceName();
+            String updatedName = updated.getSourceName();
+            if (existingName.equals(updatedName)
+                    || (updatedName.contains("Google Safe Browsing") && existingName.contains("Google Safe Browsing"))
+                    || (updatedName.contains("URLhaus") && existingName.contains("URLhaus"))
+                    || (updatedName.contains("OpenPhish") && existingName.contains("OpenPhish"))
+                    || (updatedName.contains("Servidor Central") && existingName.contains("Servidor Central"))) {
+                list.set(i, updated);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            list.add(updated);
+        }
+        if (updated.getStatusType() == SourceStatus.StatusType.CONSULTED_THREAT) {
+            result.setRiskLevel(RiskLevel.RED);
+            result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
+            result.addTechnicalEvidence("CONSULTA ONLINE CONFIRMADA: " + updated.getSourceName() + " identificou presença em lista ativa de ameaças!");
+        }
     }
 
     private boolean isApkMimeType(Uri uri) {
@@ -269,9 +469,6 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    /**
-     * Exibe o card visual de alerta para arquivos que ultrapassam 250 MB.
-     */
     private void showSizeBlockedAlert(long fileSize) {
         clearResultAndAlerts();
         cardSizeBlocked.setVisibility(View.VISIBLE);
@@ -282,9 +479,6 @@ public class MainActivity extends AppCompatActivity {
         tvSizeBlockedMessage.setText(message);
     }
 
-    /**
-     * Exibe o diálogo pop-up explicando o bloqueio pré-leitura > 250 MB.
-     */
     private void showSizeBlockedDialog(long fileSize) {
         String formattedSize = FileSizeUtil.formatFileSize(fileSize);
         String dialogMsg = String.format(Locale.getDefault(),
@@ -300,9 +494,11 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * Renderiza o resultado da análise técnica na tela com 3 níveis de cores (VERDE, AMARELO, VERMELHO).
+     * GARANTE QUE A SEÇÃO TÉCNICA REINICIE SEMPRE FECHADA/RECOLHIDA POR PADRÃO.
      */
     private void displayResult(AnalysisResult result) {
         if (result == null) return;
+        this.lastResult = result;
 
         cardResultContainer.setVisibility(View.VISIBLE);
 
@@ -310,23 +506,27 @@ public class MainActivity extends AppCompatActivity {
         int bgResId;
         int borderResId;
         int textResId;
+        String verdictText;
 
         switch (level) {
             case RED:
                 bgResId = R.color.alert_red_bg;
                 borderResId = R.color.alert_red_border;
                 textResId = R.color.alert_red_text;
+                verdictText = "Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.";
                 break;
             case YELLOW:
                 bgResId = R.color.alert_yellow_bg;
                 borderResId = R.color.alert_yellow_border;
                 textResId = R.color.alert_yellow_text;
+                verdictText = "Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.";
                 break;
             case GREEN:
             default:
                 bgResId = R.color.alert_green_bg;
                 borderResId = R.color.alert_green_border;
                 textResId = R.color.alert_green_text;
+                verdictText = "Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.";
                 break;
         }
 
@@ -339,51 +539,232 @@ public class MainActivity extends AppCompatActivity {
         cardResultContainer.setStrokeColor(borderColor);
         tvAlertBannerTitle.setText(level.getTitle());
         tvAlertBannerTitle.setTextColor(textColor);
-        tvAlertBannerSubtitle.setText(level.getSubtitle());
+
+        // Veredito simples e exato no topo do alerta
+        tvAlertBannerSubtitle.setText(verdictText);
         tvAlertBannerSubtitle.setTextColor(textColor);
 
-        // Estilização da Explicação (com a mesma cor do nível de alerta!)
-        tvExplanationText.setText(result.getExplanationBody());
-        tvExplanationText.setTextColor(textColor);
-
-        // Evidências Técnicas Concretas
-        StringBuilder evSb = new StringBuilder();
-        if (result.getTechnicalEvidences() != null && !result.getTechnicalEvidences().isEmpty()) {
-            for (String ev : result.getTechnicalEvidences()) {
-                evSb.append("• ").append(ev).append("\n");
-            }
+        // Orientação preventiva curta
+        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            String apkExplanation = result.getExplanationBody() +
+                    "\n\nAnálise feita localmente (offline) no seu aparelho, sem enviar o APK para a internet. A checagem online em tempo real para APKs poderá ser adicionada em versões futuras.";
+            tvExplanationText.setText(apkExplanation);
         } else {
-            evSb.append("• Análise sem ressalvas técnicas adicionais.");
+            tvExplanationText.setText(result.getExplanationBody());
         }
-        tvTechnicalEvidences.setText(evSb.toString().trim());
 
-        // Bloco 1: [FONTES OFFLINE CHECADAS]
-        StringBuilder offSb = new StringBuilder();
-        if (result.getOfflineSources() != null && !result.getOfflineSources().isEmpty()) {
-            for (SourceStatus ss : result.getOfflineSources()) {
-                offSb.append(ss.getFormattedText()).append("\n");
-            }
-        } else {
-            offSb.append("• Nenhuma fonte offline registrada.");
-        }
-        tvOfflineSourcesBlock.setText(offSb.toString().trim());
+        // Preenche a seção de Detalhes Técnicos organizada em 3 grupos
+        populateTechnicalGroups(result);
 
-        // Bloco 2: [FONTES ONLINE CHECADAS]
-        StringBuilder onSb = new StringBuilder();
-        if (result.getOnlineSources() != null && !result.getOnlineSources().isEmpty()) {
-            for (SourceStatus ss : result.getOnlineSources()) {
-                onSb.append(ss.getFormattedText()).append("\n");
-            }
-        } else {
-            onSb.append("• Nenhuma fonte online consultada.");
+        // Reseta EXPLICITAMENTE a seção técnica para RECOLHIDA / FECHADA a cada novo resultado
+        if (layoutTechnicalDetails != null) {
+            layoutTechnicalDetails.setVisibility(View.GONE);
         }
-        tvOnlineSourcesBlock.setText(onSb.toString().trim());
+        if (btnToggleTechnicalDetails != null) {
+            btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
+        }
+
+        // Rola suavemente até o cartão de resultado
+        if (mainScroll != null && cardResultContainer != null) {
+            mainScroll.post(() -> mainScroll.smoothScrollTo(0, cardResultContainer.getTop()));
+        }
     }
 
     /**
-     * Método único para limpeza completa de diagnósticos, textos de evidências e ocultação de alertas.
+     * Preenche os 3 grupos de evidências técnicas na seção recolhível com destaques visuais em HTML.
      */
+    private void populateTechnicalGroups(AnalysisResult result) {
+        if (result == null) return;
+
+        // GRUPO 1: REDE E DNS
+        StringBuilder netHtmlSb = new StringBuilder();
+        if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+            String domain = result.getNormalizedDomain() != null ? result.getNormalizedDomain() : result.getTargetName();
+            netHtmlSb.append("• <b>Domínio analisado:</b> ").append(domain).append("<br>");
+        } else {
+            netHtmlSb.append("• <b>Alvo:</b> Arquivo APK Local<br>");
+        }
+        boolean hasNetEvidences = false;
+        if (result.getTechnicalEvidences() != null) {
+            for (String ev : result.getTechnicalEvidences()) {
+                String evLower = ev.toLowerCase(Locale.US);
+                if (evLower.contains("conexão") || evLower.contains("dns") || evLower.contains("https") ||
+                        evLower.contains("http") || evLower.contains("ip") || evLower.contains("punycode") ||
+                        evLower.contains("rede") || evLower.contains("timeout") || evLower.contains("servidor") ||
+                        evLower.contains("unknownhostexception")) {
+                    netHtmlSb.append("• ").append(formatEvidenceHtml(ev)).append("<br>");
+                    hasNetEvidences = true;
+                }
+            }
+        }
+        if (!hasNetEvidences) {
+            netHtmlSb.append("• Teste de resolução DNS e conectividade sem ressalvas críticas de rede.<br>");
+        }
+        if (tvEvidencesNetworkDns != null) {
+            tvEvidencesNetworkDns.setText(HtmlCompat.fromHtml(netHtmlSb.toString().trim(), HtmlCompat.FROM_HTML_MODE_LEGACY));
+        }
+
+        // GRUPO 2: REPUTAÇÃO E FONTES
+        StringBuilder repHtmlSb = new StringBuilder();
+        if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+            repHtmlSb.append("<b><font color=\"#004D40\">[FONTES ONLINE CHECADAS]</font></b><br>");
+            if (result.getOnlineSources() != null && !result.getOnlineSources().isEmpty()) {
+                for (SourceStatus ss : result.getOnlineSources()) {
+                    repHtmlSb.append(ss.getFormattedHtmlText()).append("<br>");
+                }
+            } else {
+                repHtmlSb.append("• Nenhuma fonte online consultada.<br>");
+            }
+            repHtmlSb.append("<br>");
+        }
+
+        repHtmlSb.append("<b><font color=\"#311B92\">[FONTES OFFLINE / BASES DE REFERÊNCIA]</font></b><br>");
+        if (result.getOfflineSources() != null && !result.getOfflineSources().isEmpty()) {
+            for (SourceStatus ss : result.getOfflineSources()) {
+                repHtmlSb.append(ss.getFormattedHtmlText()).append("<br>");
+            }
+        } else {
+            repHtmlSb.append("• Nenhuma fonte de referência registrada.<br>");
+        }
+        if (tvEvidencesReputation != null) {
+            tvEvidencesReputation.setText(HtmlCompat.fromHtml(repHtmlSb.toString().trim(), HtmlCompat.FROM_HTML_MODE_LEGACY));
+        }
+
+        // GRUPO 3: PACOTE APK
+        StringBuilder apkHtmlSb = new StringBuilder();
+        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            apkHtmlSb.append("• <b>Nome do arquivo:</b> ").append(result.getTargetName()).append("<br>");
+            if (result.isSizeBlocked()) {
+                apkHtmlSb.append("• <b><font color=\"#B71C1C\">BLOQUEIO PRÉ-LEITURA (> 250 MB):</font></b> Arquivo excede o limite estrito de 250 MB (262.144.000 bytes).<br>");
+            } else {
+                apkHtmlSb.append("• <b>Tamanho:</b> ").append(FileSizeUtil.formatFileSize(result.getFileSize())).append(" (Limite max: 250 MB)<br>");
+            }
+            if (result.getSha256Hash() != null) {
+                apkHtmlSb.append("• <b>SHA-256:</b> ").append(result.getSha256Hash()).append("<br>");
+            }
+            if (result.getPackageName() != null) {
+                apkHtmlSb.append("• <b>Pacote:</b> ").append(result.getPackageName()).append("<br>");
+            }
+            if (result.getVersionName() != null) {
+                apkHtmlSb.append("• <b>Versão:</b> ").append(result.getVersionName()).append("<br>");
+            }
+            boolean hasApkEvidences = false;
+            if (result.getTechnicalEvidences() != null) {
+                for (String ev : result.getTechnicalEvidences()) {
+                    apkHtmlSb.append("• ").append(formatEvidenceHtml(ev)).append("<br>");
+                    hasApkEvidences = true;
+                }
+            }
+            if (!hasApkEvidences && !result.isSizeBlocked()) {
+                apkHtmlSb.append("• Permissões padrão, sem solicitação de sobreposição/acessibilidade, e sem indícios de MOD/impostor/chave debug.<br>");
+            }
+        } else {
+            apkHtmlSb.append("• Não aplicável (Análise de URL/Domínio web).<br>");
+        }
+        if (tvEvidencesApkPackage != null) {
+            tvEvidencesApkPackage.setText(HtmlCompat.fromHtml(apkHtmlSb.toString().trim(), HtmlCompat.FROM_HTML_MODE_LEGACY));
+        }
+
+        // Atualização dos campos de compatibilidade interna
+        if (tvTechnicalEvidences != null) {
+            StringBuilder evSb = new StringBuilder();
+            if (result.getTechnicalEvidences() != null && !result.getTechnicalEvidences().isEmpty()) {
+                for (String ev : result.getTechnicalEvidences()) {
+                    evSb.append("• ").append(ev).append("\n");
+                }
+            }
+            tvTechnicalEvidences.setText(evSb.toString().trim());
+        }
+        if (tvOfflineSourcesBlock != null && result.getOfflineSources() != null) {
+            StringBuilder offSb = new StringBuilder();
+            for (SourceStatus ss : result.getOfflineSources()) {
+                offSb.append(ss.getFormattedText()).append("\n");
+            }
+            tvOfflineSourcesBlock.setText(offSb.toString().trim());
+        }
+        if (tvOnlineSourcesBlock != null && result.getOnlineSources() != null) {
+            StringBuilder onSb = new StringBuilder();
+            for (SourceStatus ss : result.getOnlineSources()) {
+                onSb.append(ss.getFormattedText()).append("\n");
+            }
+            tvOnlineSourcesBlock.setText(onSb.toString().trim());
+        }
+    }
+
+    private String formatEvidenceHtml(String evidence) {
+        if (evidence == null) return "";
+        int colonIdx = evidence.indexOf(':');
+        if (colonIdx > 0 && colonIdx < 45) {
+            String prefix = evidence.substring(0, colonIdx + 1);
+            String rest = evidence.substring(colonIdx + 1);
+            String prefixUpper = prefix.toUpperCase(Locale.US);
+            if (prefixUpper.contains("CRÍTICO") || prefixUpper.contains("PERIGO") || prefixUpper.contains("GOLPE") || prefixUpper.contains("ADULTERAÇÃO") || prefixUpper.contains("IMPOSTOR") || prefixUpper.contains("COMBINAÇÃO TÓXICA") || prefixUpper.contains("ESTRUTURA/ASSINATURA") || prefixUpper.contains("ANOMALIA ZIP") || prefixUpper.contains("CARGA MASCARADA") || prefixUpper.contains("CRUZAMENTO OFFLINE")) {
+                return "<b><font color=\"#B71C1C\">" + prefix + "</font></b>" + rest;
+            } else if (prefixUpper.contains("ATENÇÃO") || prefixUpper.contains("SUSPEITO") || prefixUpper.contains("PERMISSÃO") || prefixUpper.contains("CHAVE FRACA") || prefixUpper.contains("ENGENHARIA SOCIAL") || prefixUpper.contains("ALGORITMO") || prefixUpper.contains("CERTIFICADO") || prefixUpper.contains("ESQUEMA") || prefixUpper.contains("CARGA OCULTA") || prefixUpper.contains("PROTEÇÃO/PACKER") || prefixUpper.contains("BIBLIOTECA") || prefixUpper.contains("SEGURANÇA DE REDE") || prefixUpper.contains("CONFIGURAÇÃO DE MANIFESTO") || prefixUpper.contains("VERSÃO ALVO") || prefixUpper.contains("COMPONENTES EXPORTADOS") || prefixUpper.contains("RECEIVERS") || prefixUpper.contains("EXTRAÇÃO DE URL") || prefixUpper.contains("EXTRAÇÃO DE IP") || prefixUpper.contains("CARREGAMENTO DINÂMICO") || prefixUpper.contains("EXECUÇÃO DE COMANDOS")) {
+                return "<b><font color=\"#E65100\">" + prefix + "</font></b>" + rest;
+            } else {
+                return "<b>" + prefix + "</b>" + rest;
+            }
+        }
+        return evidence;
+    }
+
+    /**
+     * Copia o diagnóstico estruturado completo para a Área de Transferência.
+     */
+    private void copyDiagnosticToClipboard() {
+        if (lastResult == null) {
+            Toast.makeText(this, "Nenhum resultado de análise para copiar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("=== ESSE APP OU SITE É SEGURO? - DIAGNÓSTICO ===\n");
+            sb.append("Alvo: ").append(lastResult.getTargetName()).append("\n");
+            sb.append("Alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
+
+            switch (lastResult.getRiskLevel()) {
+                case RED:
+                    sb.append("Veredito: Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.\n");
+                    break;
+                case YELLOW:
+                    sb.append("Veredito: Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.\n");
+                    break;
+                case GREEN:
+                default:
+                    sb.append("Veredito: Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.\n");
+                    break;
+            }
+
+            sb.append("\nOrientação: ").append(lastResult.getExplanationBody()).append("\n\n");
+
+            if (tvEvidencesNetworkDns != null) {
+                sb.append("--- REDE E DNS ---\n").append(tvEvidencesNetworkDns.getText()).append("\n\n");
+            }
+            if (tvEvidencesReputation != null) {
+                sb.append("--- REPUTAÇÃO E FONTES ---\n").append(tvEvidencesReputation.getText()).append("\n\n");
+            }
+            if (tvEvidencesApkPackage != null) {
+                sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
+            }
+
+            sb.append("Gerado pelo aplicativo Esse APP ou Site é seguro?.");
+
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                ClipData clip = ClipData.newPlainText("Diagnóstico de Segurança", sb.toString());
+                clipboard.setPrimaryClip(clip);
+                Toast.makeText(this, "Diagnóstico copiado para a área de transferência!", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Erro ao copiar diagnóstico.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void clearResultAndAlerts() {
+        currentAnalysisId++;
+        lastResult = null;
         if (cardSizeBlocked != null) cardSizeBlocked.setVisibility(View.GONE);
         if (cardResultContainer != null) cardResultContainer.setVisibility(View.GONE);
 
@@ -394,20 +775,29 @@ public class MainActivity extends AppCompatActivity {
         if (tvOfflineSourcesBlock != null) tvOfflineSourcesBlock.setText("");
         if (tvOnlineSourcesBlock != null) tvOnlineSourcesBlock.setText("");
         if (tvSizeBlockedMessage != null) tvSizeBlockedMessage.setText("");
+
+        if (tvEvidencesNetworkDns != null) tvEvidencesNetworkDns.setText("");
+        if (tvEvidencesReputation != null) tvEvidencesReputation.setText("");
+        if (tvEvidencesApkPackage != null) tvEvidencesApkPackage.setText("");
+
+        if (layoutTechnicalDetails != null) layoutTechnicalDetails.setVisibility(View.GONE);
+        if (btnToggleTechnicalDetails != null) {
+            btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
+        }
     }
 
     private void showProgress(String message) {
         layoutProgress.setVisibility(View.VISIBLE);
         tvProgressText.setText(message);
+        if (mainScroll != null && layoutProgress != null) {
+            mainScroll.post(() -> mainScroll.smoothScrollTo(0, layoutProgress.getTop()));
+        }
     }
 
     private void hideProgress() {
         layoutProgress.setVisibility(View.GONE);
     }
 
-    /**
-     * Abre uma URL externa em uma nova janela/aba do navegador com FLAG_ACTIVITY_NEW_TASK.
-     */
     private void openExternalUrl(String urlStr) {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(urlStr));
@@ -418,9 +808,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Obtém o nome legível do arquivo a partir de um Uri.
-     */
     private String getFileNameFromUri(Uri uri) {
         if (uri == null) return "arquivo.apk";
 
@@ -451,5 +838,151 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         executor.shutdown();
+    }
+
+    public static class NoticeInfo {
+        public String id;
+        public boolean active;
+        public String message;
+    }
+
+    private void fetchAppNotice() {
+        String backendUrlStr = BuildConfig.BACKEND_CHECK_URL;
+        if (backendUrlStr == null || backendUrlStr.trim().isEmpty()) return;
+
+        executor.execute(() -> {
+            try {
+                URL url = new URL(backendUrlStr.trim());
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+                conn.setRequestProperty("Pragma", "no-cache");
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+                int responseCode = conn.getResponseCode();
+                if (responseCode == 200) {
+                    String jsonResponse = readNoticeStream(conn);
+                    NoticeInfo notice = parseNoticeFromJson(jsonResponse);
+                    if (notice != null && notice.active && notice.message != null && !notice.message.trim().isEmpty() && notice.id != null && !notice.id.trim().isEmpty()) {
+                        SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
+                        boolean isDismissed = prefs.getBoolean("notice_dismissed_" + notice.id, false);
+                        if (!isDismissed) {
+                            mainHandler.post(() -> showNoticeDialog(notice));
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {
+                // Silently ignore timeout or network error
+            }
+        });
+    }
+
+    public static NoticeInfo parseNoticeFromJson(String jsonResponse) {
+        if (jsonResponse == null || jsonResponse.trim().isEmpty()) return null;
+        try {
+            String trimmed = jsonResponse.trim();
+            int noticeIdx = trimmed.indexOf("\"notice\"");
+            if (noticeIdx == -1) return null;
+
+            int startObj = trimmed.indexOf('{', noticeIdx);
+            if (startObj == -1) return null;
+
+            int endObj = findClosingBraceInJson(trimmed, startObj);
+            if (endObj == -1) return null;
+
+            String noticeStr = trimmed.substring(startObj, endObj + 1);
+
+            NoticeInfo notice = new NoticeInfo();
+            notice.id = extractNoticeProp(noticeStr, "id");
+            notice.active = isNoticePropTrue(noticeStr, "active");
+            notice.message = extractNoticeProp(noticeStr, "message");
+
+            return notice;
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static int findClosingBraceInJson(String text, int openIdx) {
+        int count = 0;
+        for (int i = openIdx; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '{') count++;
+            else if (c == '}') {
+                count--;
+                if (count == 0) return i;
+            }
+        }
+        return -1;
+    }
+
+    private static String extractNoticeProp(String jsonStr, String key) {
+        if (jsonStr == null || key == null) return "";
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+        java.util.regex.Matcher matcher = pattern.matcher(jsonStr);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return "";
+    }
+
+    private static boolean isNoticePropTrue(String jsonStr, String key) {
+        if (jsonStr == null || key == null) return false;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*true", java.util.regex.Pattern.CASE_INSENSITIVE);
+        return pattern.matcher(jsonStr).find();
+    }
+
+    private static String readNoticeStream(HttpURLConnection conn) throws Exception {
+        InputStream is;
+        try {
+            is = conn.getInputStream();
+        } catch (Exception e) {
+            is = conn.getErrorStream();
+        }
+        if (is == null) return "";
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+            }
+            return sb.toString();
+        }
+    }
+
+    private void showNoticeDialog(NoticeInfo notice) {
+        if (notice == null || isFinishing() || isDestroyed()) return;
+
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_notice, null);
+        TextView tvMessage = dialogView.findViewById(R.id.tvNoticeMessage);
+        MaterialButton btnDismiss = dialogView.findViewById(R.id.btnNoticeDismiss);
+
+        if (tvMessage != null && notice.message != null) {
+            String formattedMessage = notice.message.replace("\\n", "\n");
+            tvMessage.setText(formattedMessage);
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .setCancelable(false)
+                .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        if (btnDismiss != null) {
+            btnDismiss.setOnClickListener(v -> {
+                SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
+                prefs.edit().putBoolean("notice_dismissed_" + notice.id, true).apply();
+                dialog.dismiss();
+            });
+        }
+
+        dialog.show();
     }
 }

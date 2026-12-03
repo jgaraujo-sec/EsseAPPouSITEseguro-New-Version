@@ -45,6 +45,7 @@ public class AnalysisResult {
     private long fileSize;
     private String packageName;
     private String versionName;
+    private String appLabel;
     private String normalizedDomain;
     private boolean isSizeBlocked;
 
@@ -171,5 +172,13 @@ public class AnalysisResult {
 
     public void setSizeBlocked(boolean sizeBlocked) {
         isSizeBlocked = sizeBlocked;
+    }
+
+    public String getAppLabel() {
+        return appLabel;
+    }
+
+    public void setAppLabel(String appLabel) {
+        this.appLabel = appLabel;
     }
 }

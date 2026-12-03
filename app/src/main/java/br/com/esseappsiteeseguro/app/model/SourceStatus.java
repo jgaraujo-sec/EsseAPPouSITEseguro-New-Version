@@ -6,11 +6,13 @@ package br.com.esseappsiteeseguro.app.model;
 public class SourceStatus {
 
     public enum StatusType {
+        CHECKING("Consultando..."),
         CONSULTED_SAFE("Consultada (Sem ameaças identificadas)"),
         CONSULTED_THREAT("Consultada (AMEAÇA / GOLPE CONFIRMADO!)"),
-        KEY_REQUIRED("Sem chave configurada (Requer chave de API)"),
-        NO_NETWORK("Sem rede / Timeout (Falha de conexão)"),
-        NOT_APPLICABLE("Não aplicável para este tipo de análise"),
+        NO_NETWORK("Indisponível/erro/timeout"),
+        SERVER_NOT_CONFIGURED("Servidor não configurado"),
+        KEY_REQUIRED("Servidor não configurado (Requer chave de API)"),
+        NOT_APPLICABLE("Não aplicável ao tipo de entrada"),
         INFO("Base de referência consultada");
 
         private final String description;
@@ -49,5 +51,21 @@ public class SourceStatus {
     public String getFormattedText() {
         return "• " + sourceName + ": " + statusType.getDescription() +
                (detailMessage != null && !detailMessage.isEmpty() ? " — " + detailMessage : "");
+    }
+
+    public String getFormattedHtmlText() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("• <b>").append(sourceName).append("</b>: ");
+        if (statusType == StatusType.CONSULTED_THREAT) {
+            sb.append("<b><font color=\"#B71C1C\">").append(statusType.getDescription()).append("</font></b>");
+        } else if (statusType == StatusType.CONSULTED_SAFE) {
+            sb.append("<b><font color=\"#1B5E20\">").append(statusType.getDescription()).append("</font></b>");
+        } else {
+            sb.append("<b>").append(statusType.getDescription()).append("</b>");
+        }
+        if (detailMessage != null && !detailMessage.isEmpty()) {
+            sb.append(" — ").append(detailMessage);
+        }
+        return sb.toString();
     }
 }

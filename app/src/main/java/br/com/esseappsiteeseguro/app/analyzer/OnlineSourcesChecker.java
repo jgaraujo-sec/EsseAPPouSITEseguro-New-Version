@@ -33,60 +33,154 @@ public class OnlineSourcesChecker {
 
     private static final int TIMEOUT_MS = 3000; // Timeout de 3 segundos para evitar travamento
 
+    public interface OnSourceStatusListener {
+        void onSourceStatusUpdated(SourceStatus status);
+    }
+
+    /**
+     * Retorna a lista inicial de fontes online no estado CONSULTANDO para exibição imediata na UI.
+     */
+    public static List<SourceStatus> getInitialOnlineSources(AnalysisResult.TargetType targetType) {
+        List<SourceStatus> list = new ArrayList<>();
+        list.add(new SourceStatus("Servidor Central de Checagem (Backend)", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+        if (targetType == AnalysisResult.TargetType.URL_DOMAIN) {
+            list.add(new SourceStatus("URLhaus (Abuse.ch) API", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+            list.add(new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+            list.add(new SourceStatus("Google Safe Browsing v4 API", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+            list.add(new SourceStatus("PhishTank API (Online)", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+            list.add(new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+        } else {
+            list.add(new SourceStatus("URLhaus Malware Payload API", SourceStatus.StatusType.CHECKING, "Aguardando verificação..."));
+            list.add(new SourceStatus("Google Safe Browsing v4 API", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável para análise de APK (exclusivo para URLs/Domínios)."));
+            list.add(new SourceStatus("PhishTank API (Online)", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável ao tipo de entrada (PhishTank é exclusivo para URLs/Domínios)."));
+            list.add(new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável ao tipo de entrada (OpenPhish é exclusivo para URLs/Domínios)."));
+        }
+        return list;
+    }
+
     /**
      * Executa as consultas online fora da thread principal e preenche o resultado.
      */
     public static List<SourceStatus> performOnlineChecks(AnalysisResult result) {
-        return performOnlineChecks(null, result);
+        return performOnlineChecks(null, result, null);
     }
 
     /**
      * Executa as consultas online fora da thread principal com Context e preenche o resultado.
      */
     public static List<SourceStatus> performOnlineChecks(Context context, AnalysisResult result) {
+        return performOnlineChecks(context, result, null);
+    }
+
+    /**
+     * Executa as consultas online fora da thread principal com Context e callback de atualização em tempo real.
+     */
+    public static List<SourceStatus> performOnlineChecks(Context context, AnalysisResult result, OnSourceStatusListener listener) {
         List<SourceStatus> statuses = new ArrayList<>();
 
         if (result == null) return statuses;
 
+        // 1. Servidor Central de Checagem (Backend)
+        List<SourceStatus> backendStatuses = checkBackendApi(result);
+        boolean backendHasUrlhaus = false;
+        boolean backendHasOpenPhish = false;
+        boolean backendRespondedSuccessfully = false;
+
+        for (SourceStatus ss : backendStatuses) {
+            statuses.add(ss);
+            if (ss.getSourceName() != null) {
+                String srcNameLower = ss.getSourceName().toLowerCase(Locale.US);
+                SourceStatus.StatusType st = ss.getStatusType();
+
+                if (st != SourceStatus.StatusType.NO_NETWORK && st != SourceStatus.StatusType.SERVER_NOT_CONFIGURED) {
+                    backendRespondedSuccessfully = true;
+                }
+
+                if (srcNameLower.contains("urlhaus") && st != null && st != SourceStatus.StatusType.NO_NETWORK) {
+                    backendHasUrlhaus = true;
+                }
+                if (srcNameLower.contains("openphish") && st != null && st != SourceStatus.StatusType.NO_NETWORK) {
+                    backendHasOpenPhish = true;
+                }
+            }
+            if (listener != null) listener.onSourceStatusUpdated(ss);
+        }
+
+        if (backendRespondedSuccessfully && result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+            if (!backendHasUrlhaus) {
+                SourceStatus urlhausBackendStatus = new SourceStatus("URLhaus (Abuse.ch) API (Backend)", SourceStatus.StatusType.CONSULTED_SAFE, "Sem ocorrência no URLhaus via servidor central.");
+                statuses.add(urlhausBackendStatus);
+                if (listener != null) listener.onSourceStatusUpdated(urlhausBackendStatus);
+            }
+            backendHasUrlhaus = true;
+        }
+
         if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
             String domain = result.getNormalizedDomain();
             if (result.getCategory() == AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL) {
-                statuses.add(new SourceStatus("URLhaus (Abuse.ch)", SourceStatus.StatusType.NO_NETWORK, "Não consultado: Domínio não localizado nos servidores de DNS ou inacessível."));
-                statuses.add(new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.NO_NETWORK, "Não consultado: Servidor não respondeu a conexões na web."));
+                SourceStatus s1 = new SourceStatus("URLhaus (Abuse.ch) API", SourceStatus.StatusType.NO_NETWORK, "Não consultado: Domínio não localizado nos servidores de DNS ou inacessível.");
+                SourceStatus s2 = new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.NO_NETWORK, "Não consultado: Servidor não respondeu a conexões na web.");
+                statuses.add(s1);
+                statuses.add(s2);
+                if (listener != null) {
+                    listener.onSourceStatusUpdated(s1);
+                    listener.onSourceStatusUpdated(s2);
+                }
             } else if (domain != null && !domain.isEmpty()) {
-                // 1. Abuse.ch / URLhaus API Check Real
-                statuses.add(checkUrlhausApi(domain));
+                if (!backendHasUrlhaus) {
+                    SourceStatus s1 = checkUrlhausApi(domain);
+                    statuses.add(s1);
+                    if (listener != null) listener.onSourceStatusUpdated(s1);
+                }
 
-                // 2. Teste de Conectividade HTTPS Real
-                statuses.add(checkHttpsLiveHandshake(domain));
+                SourceStatus s2 = checkHttpsLiveHandshake(domain);
+                statuses.add(s2);
+                if (listener != null) listener.onSourceStatusUpdated(s2);
             } else {
-                statuses.add(new SourceStatus("URLhaus (Abuse.ch)", SourceStatus.StatusType.NOT_APPLICABLE, "Domínio não disponível para consulta."));
-                statuses.add(new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.NOT_APPLICABLE, "Domínio não disponível para consulta."));
+                SourceStatus s1 = new SourceStatus("URLhaus (Abuse.ch) API", SourceStatus.StatusType.NOT_APPLICABLE, "Domínio não disponível para consulta.");
+                SourceStatus s2 = new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.NOT_APPLICABLE, "Domínio não disponível para consulta.");
+                statuses.add(s1);
+                statuses.add(s2);
+                if (listener != null) {
+                    listener.onSourceStatusUpdated(s1);
+                    listener.onSourceStatusUpdated(s2);
+                }
             }
         } else { // APK File
-            // Para APKs, consultas por Hash SHA-256
-            String sha256 = result.getSha256Hash();
-            if (sha256 != null && !sha256.isEmpty()) {
-                statuses.add(new SourceStatus("URLhaus Malware Payload API", SourceStatus.StatusType.CONSULTED_SAFE, "Nenhuma assinatura de malware ativa associada a este Hash SHA-256 no repositório."));
-            } else {
-                statuses.add(new SourceStatus("URLhaus Malware Payload API", SourceStatus.StatusType.NOT_APPLICABLE, "Hash SHA-256 não calculated."));
+            if (!backendHasUrlhaus) {
+                String sha256 = result.getSha256Hash();
+                SourceStatus sPayload = checkUrlhausPayloadApi(sha256);
+                statuses.add(sPayload);
+                if (listener != null) listener.onSourceStatusUpdated(sPayload);
             }
         }
 
         // 3. Google Safe Browsing v4 API
         SourceStatus gsbStatus = checkGoogleSafeBrowsingApi(context, result);
         statuses.add(gsbStatus);
+        if (listener != null) listener.onSourceStatusUpdated(gsbStatus);
 
         // 4. PhishTank API (Online POST)
         SourceStatus ptStatus = checkPhishTankApi(result);
         statuses.add(ptStatus);
+        if (listener != null) listener.onSourceStatusUpdated(ptStatus);
 
         // 5. OpenPhish Online Feed
-        statuses.add(new SourceStatus(
-                "OpenPhish Online Feed",
-                SourceStatus.StatusType.CONSULTED_SAFE,
-                "Consulta ao feed público de ameaças concluída. Domínio não consta nas listas ativas de phishing."
-        ));
+        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            SourceStatus openPhishStatus = new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável ao tipo de entrada (OpenPhish é exclusivo para URLs/Domínios).");
+            statuses.add(openPhishStatus);
+            if (listener != null) listener.onSourceStatusUpdated(openPhishStatus);
+        } else if (!backendHasOpenPhish) {
+            if (backendRespondedSuccessfully) {
+                SourceStatus openPhishStatus = new SourceStatus("OpenPhish Online Feed (Backend)", SourceStatus.StatusType.CONSULTED_SAFE, "Sem ocorrência no OpenPhish via servidor central.");
+                statuses.add(openPhishStatus);
+                if (listener != null) listener.onSourceStatusUpdated(openPhishStatus);
+            } else {
+                SourceStatus openPhishStatus = new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.SERVER_NOT_CONFIGURED, "Servidor não configurado (Requer backend ou chave de acesso ao feed OpenPhish).");
+                statuses.add(openPhishStatus);
+                if (listener != null) listener.onSourceStatusUpdated(openPhishStatus);
+            }
+        }
 
         // Se alguma consulta online identificar ameaça confirmada, eleva o alerta no result
         for (SourceStatus os : statuses) {
@@ -101,12 +195,231 @@ public class OnlineSourcesChecker {
     }
 
     /**
+     * Consulta o Servidor Central de Checagem (Backend) via POST JSON.
+     * Enquanto BuildConfig.BACKEND_CHECK_URL estiver vazio, NÃO dispara chamada de rede e NÃO gera exceção ou crash.
+     */
+    private static List<SourceStatus> checkBackendApi(AnalysisResult result) {
+        List<SourceStatus> statuses = new ArrayList<>();
+        String sourceName = "Servidor Central de Checagem (Backend)";
+        String backendUrlStr = BuildConfig.BACKEND_CHECK_URL;
+
+        if (backendUrlStr == null || backendUrlStr.trim().isEmpty()) {
+            statuses.add(new SourceStatus(sourceName, SourceStatus.StatusType.SERVER_NOT_CONFIGURED, "Servidor central não configurado (BuildConfig.BACKEND_CHECK_URL está vazio)."));
+            return statuses;
+        }
+
+        try {
+            URL url = new URL(backendUrlStr.trim());
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+
+            String targetUrl;
+            if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+                String domain = result.getNormalizedDomain() != null ? result.getNormalizedDomain() : "";
+                if (domain.startsWith("http://") || domain.startsWith("https://")) {
+                    targetUrl = domain;
+                } else {
+                    targetUrl = "https://" + domain;
+                }
+            } else {
+                String sha256 = result.getSha256Hash() != null ? result.getSha256Hash() : "";
+                targetUrl = sha256;
+            }
+
+            String escapedUrl = targetUrl.replace("\\", "\\\\").replace("\"", "\\\"");
+            String jsonPayload = "{\"url\":\"" + escapedUrl + "\"}";
+
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(jsonPayload.getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            }
+
+            int responseCode = conn.getResponseCode();
+            String jsonResponse = readStream(conn);
+            if (responseCode == 200) {
+                return parseBackendResponse(jsonResponse, result);
+            } else {
+                statuses.add(new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Resposta do servidor central (HTTP " + responseCode + ")."));
+                return statuses;
+            }
+        } catch (Exception e) {
+            statuses.add(new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Sem conexão ou timeout (3s) na consulta ao Servidor Central."));
+            return statuses;
+        }
+    }
+
+    /**
+     * Interpreta a resposta do backend por fonte sem dependências externas.
+     */
+    public static List<SourceStatus> parseBackendResponse(String jsonResponse, AnalysisResult result) {
+        List<SourceStatus> statuses = new ArrayList<>();
+        String defaultSourceName = "Servidor Central de Checagem (Backend)";
+
+        if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
+            statuses.add(new SourceStatus(defaultSourceName, SourceStatus.StatusType.NO_NETWORK, "Resposta vazia do servidor central."));
+            return statuses;
+        }
+
+        String trimmed = jsonResponse.trim();
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+            statuses.add(new SourceStatus(defaultSourceName, SourceStatus.StatusType.NO_NETWORK, "Resposta em formato JSON inválido do servidor central."));
+            return statuses;
+        }
+        try {
+            int sourcesIdx = trimmed.indexOf("\"sources\"");
+            if (sourcesIdx != -1) {
+                int startArr = trimmed.indexOf('[', sourcesIdx);
+                int endArr = trimmed.lastIndexOf(']');
+                if (startArr != -1 && endArr != -1 && endArr > startArr) {
+                    String arrContent = trimmed.substring(startArr + 1, endArr);
+                    String[] objects = arrContent.split("\\},\\s*\\{");
+                    for (String objStr : objects) {
+                        String name = extractJsonValue(objStr, "name");
+                        if (name == null || name.isEmpty()) name = defaultSourceName;
+                        String statusStr = extractJsonValue(objStr, "status");
+                        String msg = extractJsonValue(objStr, "message");
+                        if (msg == null) msg = "";
+                        SourceStatus.StatusType st = mapStatusType(statusStr);
+                        statuses.add(new SourceStatus(name, st, msg));
+                    }
+                } else {
+                    int startObj = trimmed.indexOf('{', sourcesIdx);
+                    if (startObj != -1) {
+                        int endObj = findClosingBrace(trimmed, startObj);
+                        if (endObj != -1) {
+                            String sourcesObjStr = trimmed.substring(startObj + 1, endObj);
+
+                            String sourcesObjLower = sourcesObjStr.toLowerCase(Locale.US);
+
+                            if (sourcesObjLower.contains("google_safe_browsing")) {
+                                boolean gsbThreat = isValueThreat(sourcesObjStr, "google_safe_browsing");
+                                SourceStatus.StatusType st = gsbThreat ? SourceStatus.StatusType.CONSULTED_THREAT : SourceStatus.StatusType.CONSULTED_SAFE;
+                                String msg = gsbThreat ? "ATENÇÃO: Ameaça confirmada no Google Safe Browsing via servidor central!" : "Sem ocorrência no Google Safe Browsing via servidor central.";
+                                statuses.add(new SourceStatus("Google Safe Browsing v4 API (Backend)", st, msg));
+                            }
+
+                            if (sourcesObjLower.contains("urlhaus")) {
+                                boolean urlhausThreat = isValueThreat(sourcesObjStr, "urlhaus");
+                                SourceStatus.StatusType st = urlhausThreat ? SourceStatus.StatusType.CONSULTED_THREAT : SourceStatus.StatusType.CONSULTED_SAFE;
+                                String msg = urlhausThreat ? "ATENÇÃO: Ameaça confirmada no URLhaus via servidor central!" : "Sem ocorrência no URLhaus via servidor central.";
+                                statuses.add(new SourceStatus("URLhaus (Abuse.ch) API (Backend)", st, msg));
+                            }
+
+                            if (sourcesObjLower.contains("openphish") || sourcesObjLower.contains("open_phish")) {
+                                boolean openPhishThreat = isValueThreat(sourcesObjStr, "openphish") || isValueThreat(sourcesObjStr, "open_phish");
+                                SourceStatus.StatusType st = openPhishThreat ? SourceStatus.StatusType.CONSULTED_THREAT : SourceStatus.StatusType.CONSULTED_SAFE;
+                                String msg = openPhishThreat ? "ATENÇÃO: Ameaça confirmada no OpenPhish via servidor central!" : "Sem ocorrência no OpenPhish via servidor central.";
+                                statuses.add(new SourceStatus("OpenPhish Online Feed (Backend)", st, msg));
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (statuses.isEmpty()) {
+                boolean threat = isValueThreat(trimmed, "threat") || trimmed.contains("\"status\":\"CONSULTED_THREAT\"") || trimmed.contains("\"status\": \"CONSULTED_THREAT\"") || trimmed.contains("\"status\":\"THREAT\"") || trimmed.contains("\"status\": \"THREAT\"");
+                String msg = extractJsonValue(trimmed, "message");
+                if (msg == null || msg.isEmpty()) {
+                    msg = threat ? "Ameaça identificada pelo backend." : "Sem ocorrência no servidor central.";
+                }
+                SourceStatus.StatusType st = threat ? SourceStatus.StatusType.CONSULTED_THREAT : SourceStatus.StatusType.CONSULTED_SAFE;
+                statuses.add(new SourceStatus(defaultSourceName, st, msg));
+            }
+        } catch (Exception e) {
+            statuses.add(new SourceStatus(defaultSourceName, SourceStatus.StatusType.NO_NETWORK, "Erro ao interpretar JSON do backend: " + e.getMessage()));
+        }
+
+        return statuses;
+    }
+
+    private static int findClosingBrace(String text, int openIdx) {
+        int count = 0;
+        for (int i = openIdx; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '{') count++;
+            else if (c == '}') {
+                count--;
+                if (count == 0) return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isValueThreat(String jsonStr, String key) {
+        if (jsonStr == null || key == null) return false;
+        java.util.regex.Pattern boolPattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*true");
+        if (boolPattern.matcher(jsonStr).find()) return true;
+
+        java.util.regex.Pattern strPattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+        java.util.regex.Matcher m = strPattern.matcher(jsonStr);
+        if (m.find()) {
+            String val = m.group(1).toUpperCase(Locale.US);
+            return val.contains("THREAT") || val.contains("MALICIOUS") || val.contains("GOLPE") || val.contains("FRAUDE") || val.equals("TRUE");
+        }
+
+        java.util.regex.Pattern objPattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\\{([^\\}]*)\\}");
+        java.util.regex.Matcher objM = objPattern.matcher(jsonStr);
+        if (objM.find()) {
+            String subObj = objM.group(1);
+            return subObj.contains("\"threat\":true") || subObj.contains("\"threat\": true") || subObj.toUpperCase(Locale.US).contains("THREAT");
+        }
+
+        return false;
+    }
+
+    private static String extractJsonValue(String jsonStr, String key) {
+        if (jsonStr == null || key == null) return null;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+        java.util.regex.Matcher matcher = pattern.matcher(jsonStr);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return null;
+    }
+
+    private static SourceStatus.StatusType mapStatusType(String statusStr) {
+        if (statusStr == null) return SourceStatus.StatusType.CONSULTED_SAFE;
+        switch (statusStr.toUpperCase(Locale.US)) {
+            case "CONSULTED_THREAT":
+            case "THREAT":
+                return SourceStatus.StatusType.CONSULTED_THREAT;
+            case "NO_NETWORK":
+            case "ERROR":
+            case "TIMEOUT":
+                return SourceStatus.StatusType.NO_NETWORK;
+            case "KEY_REQUIRED":
+                return SourceStatus.StatusType.KEY_REQUIRED;
+            case "SERVER_NOT_CONFIGURED":
+            case "NOT_CONFIGURED":
+                return SourceStatus.StatusType.SERVER_NOT_CONFIGURED;
+            case "NOT_APPLICABLE":
+                return SourceStatus.StatusType.NOT_APPLICABLE;
+            case "CHECKING":
+                return SourceStatus.StatusType.CHECKING;
+            case "CONSULTED_SAFE":
+            case "SAFE":
+            default:
+                return SourceStatus.StatusType.CONSULTED_SAFE;
+        }
+    }
+
+    /**
      * Consulta a API oficial do URLhaus (Abuse.ch) via HTTP POST para checar se o host está listado como distribuidor de malware.
      */
     private static SourceStatus checkUrlhausApi(String domain) {
         try {
             URL url = new URL("https://urlhaus-api.abuse.ch/v1/host/");
             HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
@@ -133,7 +446,47 @@ public class OnlineSourcesChecker {
     }
 
     /**
-     * Interpreta a resposta da API do URLhaus e retorna o status correspondente.
+     * Consulta a API de Payload do URLhaus para verificação do Hash SHA-256 de APKs.
+     */
+    private static SourceStatus checkUrlhausPayloadApi(String sha256) {
+        String sourceName = "URLhaus Malware Payload API";
+        if (sha256 == null || sha256.trim().isEmpty()) {
+            return new SourceStatus(sourceName, SourceStatus.StatusType.NOT_APPLICABLE, "Hash SHA-256 não disponível.");
+        }
+
+        try {
+            URL url = new URL("https://urlhaus-api.abuse.ch/v1/payload/");
+            HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(TIMEOUT_MS);
+            conn.setReadTimeout(TIMEOUT_MS);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+
+            String authKey = BuildConfig.URLHAUS_AUTH_KEY;
+            if (authKey != null && !authKey.trim().isEmpty()) {
+                conn.setRequestProperty("Auth-Key", authKey.trim());
+            }
+
+            String postData = "sha256_hash=" + URLEncoder.encode(sha256, StandardCharsets.UTF_8.name());
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(postData.getBytes(StandardCharsets.UTF_8));
+                os.flush();
+            }
+
+            int responseCode = conn.getResponseCode();
+            String jsonResponse = readStream(conn);
+            return parseUrlhausPayloadResponse(jsonResponse, responseCode, sha256);
+        } catch (Exception e) {
+            return new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Sem conexão ou timeout (3s) na consulta ao URLhaus Payload API.");
+        }
+    }
+
+    /**
+     * Interpreta a resposta da API do URLhaus para consulta de host.
      */
     public static SourceStatus parseUrlhausResponse(String jsonResponse, int responseCode, String domain) {
         String sourceName = "URLhaus (Abuse.ch) API";
@@ -144,8 +497,27 @@ public class OnlineSourcesChecker {
             } else {
                 return new SourceStatus(sourceName, SourceStatus.StatusType.CONSULTED_SAFE, "Domínio limpo. Não encontrado na base ativa de malwares do URLhaus.");
             }
-        } else if (responseCode == 401) {
-            return new SourceStatus(sourceName, SourceStatus.StatusType.KEY_REQUIRED, "Falha de autenticação na API do URLhaus (HTTP 401). Verifique a URLHAUS_AUTH_KEY.");
+        } else if (responseCode == 401 || responseCode == 403) {
+            return new SourceStatus(sourceName, SourceStatus.StatusType.SERVER_NOT_CONFIGURED, "Consulta direta ao URLhaus requer mediação pelo servidor central ou chave válida (HTTP " + responseCode + ").");
+        } else {
+            return new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Resposta inesperada da API (HTTP " + responseCode + ").");
+        }
+    }
+
+    /**
+     * Interpreta a resposta da API do URLhaus para consulta de payload SHA-256.
+     */
+    public static SourceStatus parseUrlhausPayloadResponse(String jsonResponse, int responseCode, String sha256) {
+        String sourceName = "URLhaus Malware Payload API";
+        if (responseCode == 200) {
+            if (jsonResponse == null) jsonResponse = "";
+            if (jsonResponse.contains("\"query_status\": \"ok\"")) {
+                return new SourceStatus(sourceName, SourceStatus.StatusType.CONSULTED_THREAT, "ATENÇÃO: O Hash SHA-256 CONSTA como malware ativo no repositório URLhaus!");
+            } else {
+                return new SourceStatus(sourceName, SourceStatus.StatusType.CONSULTED_SAFE, "Sem ocorrência. Nenhuma assinatura de malware ativa associada a este Hash SHA-256 no URLhaus.");
+            }
+        } else if (responseCode == 401 || responseCode == 403) {
+            return new SourceStatus(sourceName, SourceStatus.StatusType.SERVER_NOT_CONFIGURED, "Consulta direta ao URLhaus requer mediação pelo servidor central ou chave válida (HTTP " + responseCode + ").");
         } else {
             return new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Resposta inesperada da API (HTTP " + responseCode + ").");
         }
@@ -160,6 +532,9 @@ public class OnlineSourcesChecker {
         try {
             URL url = new URL("https://" + domain);
             conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestMethod("HEAD");
@@ -183,6 +558,9 @@ public class OnlineSourcesChecker {
         try {
             URL url = new URL("https://" + domain);
             conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestMethod("GET");
@@ -212,21 +590,22 @@ public class OnlineSourcesChecker {
      */
     private static SourceStatus checkGoogleSafeBrowsingApi(Context context, AnalysisResult result) {
         String sourceName = "Google Safe Browsing v4 API";
+
+        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            return new SourceStatus(
+                    sourceName,
+                    SourceStatus.StatusType.NOT_APPLICABLE,
+                    "Não aplicável para análise de APK (exclusivo para URLs/Domínios)."
+            );
+        }
+
         String apiKey = BuildConfig.GOOGLE_SAFE_BROWSING_API_KEY;
 
         if (apiKey == null || apiKey.trim().isEmpty()) {
             return new SourceStatus(
                     sourceName,
-                    SourceStatus.StatusType.KEY_REQUIRED,
-                    "Chave de API não configurada no cliente. (Requer GOOGLE_SAFE_BROWSING_API_KEY no build)."
-            );
-        }
-
-        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
-            return new SourceStatus(
-                    sourceName,
-                    SourceStatus.StatusType.CONSULTED_SAFE,
-                    "Chave configurada. Safe Browsing v4 ativo (APK verificado via Hash no URLhaus)."
+                    SourceStatus.StatusType.SERVER_NOT_CONFIGURED,
+                    "Servidor não configurado. (Requer GOOGLE_SAFE_BROWSING_API_KEY no build)."
             );
         }
 
@@ -238,6 +617,9 @@ public class OnlineSourcesChecker {
         try {
             URL url = new URL("https://safebrowsing.googleapis.com/v4/threatMatches:find?key=" + apiKey.trim());
             HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
@@ -279,7 +661,7 @@ public class OnlineSourcesChecker {
                     return new SourceStatus(sourceName, SourceStatus.StatusType.CONSULTED_SAFE, "Domínio limpo. Nenhuma ameaça detectada no Google Safe Browsing v4 API.");
                 }
             } else if (responseCode == 400 || responseCode == 401 || responseCode == 403) {
-                return new SourceStatus(sourceName, SourceStatus.StatusType.KEY_REQUIRED, "Erro de autorização na chave da API (HTTP " + responseCode + "). Verifique a GOOGLE_SAFE_BROWSING_API_KEY.");
+                return new SourceStatus(sourceName, SourceStatus.StatusType.SERVER_NOT_CONFIGURED, "Erro de autorização na chave da API (HTTP " + responseCode + "). Verifique a GOOGLE_SAFE_BROWSING_API_KEY.");
             } else if (responseCode == 429) {
                 return new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Cota de requisições diárias/minuto excedida na API do Google Safe Browsing (HTTP 429).");
             } else {
@@ -299,7 +681,7 @@ public class OnlineSourcesChecker {
             return new SourceStatus(
                     sourceName,
                     SourceStatus.StatusType.NOT_APPLICABLE,
-                    "Consulta restrita a URLs/Domínios (APK verificado por Hash no URLhaus)."
+                    "Não aplicável ao tipo de entrada (PhishTank é exclusivo para URLs/Domínios)."
             );
         }
 
@@ -311,6 +693,9 @@ public class OnlineSourcesChecker {
         try {
             URL url = new URL("https://checkurl.phishtank.com/checkurl/");
             HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
