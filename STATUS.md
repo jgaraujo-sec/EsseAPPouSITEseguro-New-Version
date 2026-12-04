@@ -10,7 +10,7 @@
 
 O **Esse APP ou SITE é seguro** é uma aplicação Android desenvolvida em Kotlin/Java focada em cibersegurança e proteção do usuário contra golpes, fraudes, malwares, phishings e aplicativos modificados (MODs).
 
-Esta atualização consolida a implementação de **heurísticas locais avançadas para análise de APKs**, **correção de falsos alertas**, **integração segura com servidores/APIs de inteligência**, além da manutenção estrita dos **princípios de Privacidade por Design (LGPD/GDPR)**.
+Esta atualização consolida a implementação de **heurísticas locais avançadas para análise de APKs**, **correção de falsos alertas**, **resumo conciso de anomalias ZIP**, **calibração de componentes exportados**, **integração segura com servidores/APIs de inteligência**, além da manutenção estrita dos **princípios de Privacidade por Design (LGPD/GDPR)**.
 
 ---
 
@@ -27,9 +27,12 @@ Esta atualização consolida a implementação de **heurísticas locais avançad
 - **Aviso Moderado para Apps Conhecidos:** Quando o certificado X.509 for válido e de emissor conhecido, a combinação de `SENSORES PRIVADOS` (Áudio/Câmera/Localização) + `FOREGROUND_SERVICE` + `INTERNET` passa a ser classificada como um **aviso moderado/informativo**, esclarecendo tratar-se de sinal estático e funcionalidade legítima (ex.: videochamadas, navegação GPS, streaming) e não de infecção por malware.
 - **Manutenção de Alta Severidade:** A severidade é mantida elevada (*Alerta Vermelho* / Adulteração) quando o certificado for autofirmado/desconhecido ou utilizar assinatura v1 legada, especialmente em combinações de risco como `TELEFONIA/CHAMADAS` + `INTERNET` ou `BIND_ACCESSIBILITY_SERVICE` + `INTERNET`.
 
-### 1.3 Manifesto e Componentes Exportados
+### 1.3 Manifesto e Componentes Exportados Sem Proteção
 - **Componentes sem LAUNCHER (`!hasLauncher`):** Em pacotes com certificado verificado de emissor conhecido, a ausência da categoria LAUNCHER é exibida como aviso moderado/informativo (módulo, plugin, widget ou serviço auxiliar), evitando tons alarmistas de "app oculto malicioso".
-- **Superfície de Exposição (`exportedCount > 0`):** Mapeamento mantido para indicar exposição potencial de componentes. Caso haja múltiplos componentes exportados ($\ge 3$) ou assinatura não confirmada/fraca, o nível de alerta é elevado proporcionalmente.
+- **Calibração de Componentes Exportados:** Quando o certificado X.509 for de emissor conhecido e a quantidade de componentes exportados sem permissão for baixa, é tratado como **aviso moderado/informativo** (superfície de integração). Mantém-se o rótulo de **ALTO RISCO** quando houver certificado autofirmado/desconhecido, assinatura fraca (v1) ou exposição elevada de componentes ($\ge 6$).
+
+### 1.4 Resumo Conciso de Anomalia ZIP (Duplicatas)
+- **Agrupamento de Duplicatas Excessivas:** Quando forem identificadas múltiplas entradas duplicadas no arquivo ZIP (mais de 8 ocorrências), o relatório exibe os primeiros 8 exemplos e inclui uma linha de resumo consolidada totalizando as demais ocorrências, preservando a visibilidade da tentativa de evasão de análise sem poluir a saída técnica.
 
 ---
 

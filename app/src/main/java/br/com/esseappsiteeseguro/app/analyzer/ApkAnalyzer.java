@@ -445,6 +445,9 @@ public class ApkAnalyzer {
         Set<String> seenEntries = new HashSet<>();
         Map<String, Integer> archCounts = new HashMap<>();
 
+        int duplicateCount = 0;
+        List<String> duplicateExamples = new ArrayList<>();
+
         int embeddedApkCount = 0;
         int secondaryDexCount = 0;
         int embeddedScriptCount = 0;
@@ -476,8 +479,10 @@ public class ApkAnalyzer {
 
                 // Entradas duplicadas
                 if (!seenEntries.add(nameLower)) {
-                    tracker.addScore(2);
-                    result.addTechnicalEvidence("ANOMALIA ZIP: Entrada duplicada encontrada no pacote ('" + name + "'). Técnica atípica para evasão de análise.");
+                    duplicateCount++;
+                    if (duplicateExamples.size() < 8) {
+                        duplicateExamples.add(name);
+                    }
                 }
 
                 // Caracteres de controle ou barras invertidas em caminhos de entrada
@@ -581,6 +586,21 @@ public class ApkAnalyzer {
                         scanStreamContentForPhase3(is, extractedHttpUrls, extractedLiteralIps, detectedLoaders, detectedCommands);
                     } catch (Exception ignored) {
                     }
+                }
+            }
+
+            // Processamento de Entradas Duplicadas no ZIP (Resumo Conciso se > 8)
+            if (duplicateCount > 0) {
+                tracker.addScore(2);
+                if (duplicateCount <= 8) {
+                    for (String ex : duplicateExamples) {
+                        result.addTechnicalEvidence("ANOMALIA ZIP: Entrada duplicada encontrada no pacote ('" + ex + "'). Técnica atípica para evasão de análise.");
+                    }
+                } else {
+                    for (String ex : duplicateExamples) {
+                        result.addTechnicalEvidence("ANOMALIA ZIP: Entrada duplicada no pacote ('" + ex + "').");
+                    }
+                    result.addTechnicalEvidence("ANOMALIA ZIP (RESUMO DUPLICATAS): Foram identificadas " + duplicateCount + " entradas duplicadas no total (evasão de análise). Exibidos os primeiros 8 exemplos para concisão.");
                 }
             }
 
@@ -895,9 +915,15 @@ public class ApkAnalyzer {
 
         if (exportedCount > 0) {
             boolean isWeakOrUnknownSig = tracker.isSelfSignedOrUnknownCert() || tracker.hasLegacyV1Only();
-            if (isWeakOrUnknownSig || exportedCount >= 3) {
+            boolean isKnownIssuer = tracker.isCertValidAndKnownIssuer();
+            boolean isHighExposure = exportedCount >= 6 || (exportedCount >= 3 && !isKnownIssuer);
+
+            if (isWeakOrUnknownSig || isHighExposure) {
                 tracker.addScore(2);
-                result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO (ALTO RISCO): Identificados " + exportedCount + " componentes exportados sem permissão em pacote com " + (isWeakOrUnknownSig ? "assinatura não confirmada/autofirmada/legada" : "múltiplos pontos expostos") + ". Superfície potencial de ataque.");
+                result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO (ALTO RISCO): Identificados " + exportedCount + " componentes exportados sem permissão em pacote com " + (isWeakOrUnknownSig ? "assinatura não confirmada/autofirmada/legada" : "exposição elevada de componentes") + ". Superfície potencial de ataque.");
+            } else if (isKnownIssuer) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO (AVISO MODERADO): Identificados " + exportedCount + " componentes (Activities/Services/Receivers) exportados em pacote com certificado X.509 válido de emissor conhecido. Superfície de integração com outras aplicações.");
             } else {
                 tracker.addScore(1);
                 result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO: Identificados " + exportedCount + " componentes (Activities/Services/Receivers) exportados (exported=true) sem exigência de permissão de acesso.");
