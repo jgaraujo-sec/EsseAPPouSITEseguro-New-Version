@@ -2,19 +2,30 @@
 .gradle
 /local.properties
 local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+/.idea/
 .DS_Store
+Thumbs.db
 /build
+/app/build
 /captures
 .externalNativeBuild
 .cxx
+
+# Proteção de Dados Sensíveis: Chaves de Assinatura, Segredos e Credenciais Privadas
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.env
+*.secret
+secrets.properties
+signing.properties
+release-secrets.properties
+google-services.json
 
 # Backup / duplicate nested folders
 *nova*vers*
 *EsseAPPouSITEseguro*
 *esse-app-ou-site*
+.artifacts/
