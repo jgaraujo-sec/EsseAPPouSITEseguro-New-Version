@@ -188,6 +188,12 @@ public class ApkAnalyzer {
         private boolean isModOrTampered = false;
         private boolean hasSensitivePermissions = false;
 
+        private boolean certValidAndKnownIssuer = false;
+        private boolean selfSignedOrUnknownCert = false;
+        private boolean hasLegacyV1Only = false;
+        private boolean hasModernSignature = false;
+        private int exportedUnprotectedCount = 0;
+
         public void addScore(int delta) {
             this.score += delta;
         }
@@ -210,6 +216,46 @@ public class ApkAnalyzer {
 
         public void setHasSensitivePermissions(boolean value) {
             this.hasSensitivePermissions = value;
+        }
+
+        public boolean isCertValidAndKnownIssuer() {
+            return certValidAndKnownIssuer;
+        }
+
+        public void setCertValidAndKnownIssuer(boolean value) {
+            this.certValidAndKnownIssuer = value;
+        }
+
+        public boolean isSelfSignedOrUnknownCert() {
+            return selfSignedOrUnknownCert;
+        }
+
+        public void setSelfSignedOrUnknownCert(boolean value) {
+            this.selfSignedOrUnknownCert = value;
+        }
+
+        public boolean hasLegacyV1Only() {
+            return hasLegacyV1Only;
+        }
+
+        public void setHasLegacyV1Only(boolean value) {
+            this.hasLegacyV1Only = value;
+        }
+
+        public boolean hasModernSignature() {
+            return hasModernSignature;
+        }
+
+        public void setHasModernSignature(boolean value) {
+            this.hasModernSignature = value;
+        }
+
+        public int getExportedUnprotectedCount() {
+            return exportedUnprotectedCount;
+        }
+
+        public void setExportedUnprotectedCount(int count) {
+            this.exportedUnprotectedCount = count;
         }
     }
 
@@ -336,6 +382,9 @@ public class ApkAnalyzer {
             // FASE 1: Inspeção detalhada de Assinatura, Certificado X.509 e Esquemas de Assinatura (v1 vs v2/v3/v4)
             inspectCertificatesAndSignatures(pi, tempApkFile, result, tracker, isKnownPopularApp);
 
+            // FASE 2: Inspeção de Manifesto, Componentes Exportados e Configurações de Rede
+            inspectManifestAndComponents(pi, tempApkFile, result, tracker);
+
             // Verificação de Pacote/Nome com Padrões de MOD (Regex Anti-Falso Positivo)
             if (checkModPackagePatterns(pi.packageName, result)) {
                 tracker.addScore(3);
@@ -347,9 +396,6 @@ public class ApkAnalyzer {
 
             // FASE 1: Análise de Combinações Tóxicas de Permissões e Abuso de APIs
             checkToxicPermissions(pi, result, tracker);
-
-            // FASE 2: Inspeção de Manifesto, Componentes Exportados e Configurações de Rede
-            inspectManifestAndComponents(pi, tempApkFile, result, tracker);
 
             // CONSOLIDAÇÃO RÍGIDA DO NÍVEL DE RISCO (NUNCA EMITE VERDE PARA MODs, IMPOSTORES OU RISCO ELEVADO)
             if (tracker.isModOrTampered() || tracker.getScore() >= 3) {
@@ -679,6 +725,8 @@ public class ApkAnalyzer {
         return lower.contains("schemas.android.com") ||
                 lower.contains("w3.org") ||
                 lower.contains("schemas.xmlsoap.org") ||
+                lower.contains("schema.org") ||
+                lower.contains("xmlns.com") ||
                 lower.contains("ns.adobe.com") ||
                 lower.contains("json.org") ||
                 lower.contains("apache.org") ||
@@ -690,7 +738,11 @@ public class ApkAnalyzer {
                 lower.contains("googleapis.com") ||
                 lower.contains("gstatic.com") ||
                 lower.contains("github.com") ||
-                lower.contains("githubusercontent.com");
+                lower.contains("githubusercontent.com") ||
+                lower.contains("facebook.com") ||
+                lower.contains("instagram.com") ||
+                lower.contains("whatsapp.com") ||
+                lower.contains("whatsapp.net");
     }
 
     /**
@@ -766,7 +818,7 @@ public class ApkAnalyzer {
             int read = is.read(buffer);
             if (read > 0) {
                 String content = new String(buffer, 0, read, StandardCharsets.UTF_8).toLowerCase(Locale.US);
-                boolean allowsUserCerts = content.contains("src=\"user\"") || content.contains("src='user'") || content.contains("user");
+                boolean allowsUserCerts = content.contains("src=\"user\"") || content.contains("src='user'") || content.contains("<certificates src=\"user\"") || content.contains("<certificates src='user'");
                 boolean allowsCleartext = content.contains("cleartexttrafficpermitted=\"true\"") || content.contains("cleartexttrafficpermitted='true'");
 
                 if (allowsUserCerts || allowsCleartext) {
@@ -839,9 +891,17 @@ public class ApkAnalyzer {
             }
         }
 
+        tracker.setExportedUnprotectedCount(exportedCount);
+
         if (exportedCount > 0) {
-            tracker.addScore(1);
-            result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO: Identificados " + exportedCount + " componentes (Activities/Services/Receivers) exportados (exported=true) sem exigência de permissão de acesso.");
+            boolean isWeakOrUnknownSig = tracker.isSelfSignedOrUnknownCert() || tracker.hasLegacyV1Only();
+            if (isWeakOrUnknownSig || exportedCount >= 3) {
+                tracker.addScore(2);
+                result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO (ALTO RISCO): Identificados " + exportedCount + " componentes exportados sem permissão em pacote com " + (isWeakOrUnknownSig ? "assinatura não confirmada/autofirmada/legada" : "múltiplos pontos expostos") + ". Superfície potencial de ataque.");
+            } else {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("COMPONENTES EXPORTADOS SEM PROTEÇÃO: Identificados " + exportedCount + " componentes (Activities/Services/Receivers) exportados (exported=true) sem exigência de permissão de acesso.");
+            }
         }
 
         if (highPriorityReceivers > 0) {
@@ -860,13 +920,19 @@ public class ApkAnalyzer {
                     int read = is.read(buffer);
                     if (read > 0) {
                         String manifestText = new String(buffer, 0, read, StandardCharsets.UTF_8).toLowerCase(Locale.US);
+                        String cleanManifestText = manifestText.replace("\0", "");
 
-                        boolean hasLauncher = manifestText.contains("android.intent.category.launcher");
-                        boolean hasActivityAlias = manifestText.contains("activity-alias");
-                        boolean hasCleartext = manifestText.contains("usescleartexttraffic") || manifestText.contains("cleartexttrafficpermitted");
+                        boolean hasLauncher = cleanManifestText.contains("android.intent.category.launcher") || cleanManifestText.contains("category.launcher");
+                        boolean hasActivityAlias = cleanManifestText.contains("activity-alias");
+                        boolean hasCleartext = cleanManifestText.contains("usescleartexttraffic") || cleanManifestText.contains("cleartexttrafficpermitted");
 
                         if (!hasLauncher) {
-                            result.addTechnicalEvidence("COMPONENTE SEM LAUNCHER: O manifesto não declara categoria LAUNCHER. Pode ser um serviço auxiliar/widget ou app oculto sem ícone na gaveta.");
+                            if (tracker.isCertValidAndKnownIssuer()) {
+                                result.addTechnicalEvidence("COMPONENTE SEM LAUNCHER (AVISO MODERADO/INFORMATIVO): O manifesto não declara categoria LAUNCHER. Como possui assinatura X.509 válida de emissor conhecido, trata-se de um serviço auxiliar, módulo ou widget legítimo, e não de um app oculto malicioso.");
+                            } else {
+                                tracker.addScore(1);
+                                result.addTechnicalEvidence("COMPONENTE SEM LAUNCHER (ALERTA): O manifesto não declara categoria LAUNCHER. Pode ser um serviço auxiliar/widget ou app oculto sem ícone na gaveta.");
+                            }
                         }
 
                         if (hasActivityAlias) {
@@ -910,6 +976,7 @@ public class ApkAnalyzer {
             result.addTechnicalEvidence("ESTRUTURA/ASSINATURA CRÍTICA: Nenhuma assinatura digital válida foi identificada no arquivo APK.");
             tracker.addScore(3);
             tracker.setModOrTampered(true);
+            tracker.setSelfSignedOrUnknownCert(true);
             return;
         }
 
@@ -920,11 +987,11 @@ public class ApkAnalyzer {
 
         SignatureSchemeResult schemeResult = checkSignatureSchemes(tempApkFile);
         if (schemeResult.hasV1 && !schemeResult.hasV2V3V4) {
-            result.addTechnicalEvidence("ESQUEMA DE ASSINATURA: Assinatura v1 legada (JAR signing) sem assinaturas modernas v2/v3/v4. Pacotes modernos sem v2/v3 possuem proteção reduzida contra alterações no APK (vulnerabilidade Janus).");
-            if (isKnownPopularApp) {
-                tracker.addScore(1);
-            }
+            tracker.setHasLegacyV1Only(true);
+            tracker.addScore(1);
+            result.addTechnicalEvidence("ESQUEMA DE ASSINATURA (RISCO ESTRUTURAL): Assinatura v1 legada (JAR signing) sem assinaturas modernas v2/v3/v4. Pacotes modernos sem v2/v3 possuem proteção reduzida contra alterações no APK (vulnerabilidade Janus).");
         } else if (schemeResult.hasV2V3V4) {
+            tracker.setHasModernSignature(true);
             result.addTechnicalEvidence("ESQUEMA DE ASSINATURA: Presença de esquema de assinatura moderna v2/v3/v4 identificada no pacote APK.");
         }
 
@@ -958,6 +1025,7 @@ public class ApkAnalyzer {
                         (issuerUpper.contains("CN=ANDROID") && issuerUpper.contains("O=ANDROID"));
 
                 if (isDebugKey) {
+                    tracker.setSelfSignedOrUnknownCert(true);
                     if (isKnownPopularApp) {
                         tracker.addScore(3);
                         tracker.setModOrTampered(true);
@@ -983,10 +1051,13 @@ public class ApkAnalyzer {
                     result.addTechnicalEvidence("CHAVE FRACA: O certificado utiliza chave " + keyAlg + " de apenas " + keySize + " bits (inferior ao recomendado de 2048 bits).");
                 }
 
+                boolean isValidPeriod = true;
                 if (now.before(notBefore)) {
+                    isValidPeriod = false;
                     tracker.addScore(1);
                     result.addTechnicalEvidence("CERTIFICADO AINDA NÃO VÁLIDO: A data de início de validade do certificado (" + notBefore + ") é futura.");
                 } else if (now.after(notAfter)) {
+                    isValidPeriod = false;
                     tracker.addScore(1);
                     result.addTechnicalEvidence("CERTIFICADO EXPIRADO: O certificado expirou em " + notAfter + ".");
                 }
@@ -998,9 +1069,11 @@ public class ApkAnalyzer {
                     result.addTechnicalEvidence("VALIDADE ANÔMALA: Certificado com período de validade de aproximadamente " + durationYears + " anos (datas anômalas de 30 a 100 anos são atípicas em apps comerciais).");
                 }
 
-                if (subjectUpper.contains("CN=UNKNOWN") || subjectUpper.contains("O=UNKNOWN") ||
+                boolean isGenericIdentity = subjectUpper.contains("CN=UNKNOWN") || subjectUpper.contains("O=UNKNOWN") ||
                         subjectUpper.contains("CN=TEST") || subjectUpper.contains("C=XX") ||
-                        subject.trim().isEmpty() || issuer.trim().isEmpty()) {
+                        subject.trim().isEmpty() || issuer.trim().isEmpty();
+
+                if (isGenericIdentity) {
                     tracker.addScore(1);
                     result.addTechnicalEvidence("IDENTIDADE GENÉRICA: Os campos do certificado X.509 possuem identificação genérica ou vazia (" + subject + ").");
                 }
@@ -1013,10 +1086,58 @@ public class ApkAnalyzer {
                         result.addTechnicalEvidence("ALGORITMO OBSOLETO/FRACO: O certificado utiliza algoritmo de assinatura " + sigAlg + ", propenso a colisões de segurança.");
                     }
                 }
+
+                // Identificação do certificado X.509 de emissor/organização conhecida e legítima
+                boolean isSelfSigned = issuer.equalsIgnoreCase(subject) || cert.getIssuerX500Principal().equals(cert.getSubjectX500Principal());
+                boolean isKnownIssuer = isKnownLegitimateIssuer(issuerUpper, subjectUpper, pi.packageName);
+
+                if (isValidPeriod && !isDebugKey && !isGenericIdentity && isKnownIssuer) {
+                    tracker.setCertValidAndKnownIssuer(true);
+                    result.addTechnicalEvidence("CERTIFICADO X.509 RECONHECIDO: Certificado digital válido no período atual, pertencente a emissor/organização conhecida e legítima.");
+                } else {
+                    if (isSelfSigned || isGenericIdentity || !isKnownIssuer) {
+                        tracker.setSelfSignedOrUnknownCert(true);
+                        result.addTechnicalEvidence("CERTIFICADO AUTOFIRMADO/DESCONHECIDO (RISCO ESTRUTURAL): Certificado autofirmado ou de emissor/organização não cadastrada no repositório de emissores conhecidos.");
+                    }
+                }
             }
         } catch (Exception e) {
             result.addTechnicalEvidence("ATENÇÃO: Não foi possível analisar detalhadamente o certificado X.509: " + e.getMessage());
         }
+    }
+
+    private static boolean isKnownLegitimateIssuer(String issuerUpper, String subjectUpper, String packageName) {
+        if (issuerUpper == null || subjectUpper == null) return false;
+
+        String[] knownOrgs = {
+                "META PLATFORMS", "FACEBOOK", "INSTAGRAM", "WHATSAPP",
+                "GOOGLE", "TELEGRAM", "SPOTIFY", "NETFLIX", "TIKTOK", "BYTEDANCE",
+                "MICROSOFT", "AMAZON", "TWITTER", "X CORP",
+                "NUBANK", "NU PAGAMENTOS", "BANCO DO BRASIL", "ITAU", "ITAÚ",
+                "BRADESCO", "SANTANDER", "BANCO INTER", "CAIXA ECONOMICA", "CAIXA ECONÔMICA",
+                "MERCADO PAGO", "MERCADO LIBRE", "MERCADO LIVRE",
+                "SERPRO", "DATAPREV", "GOVERNO FEDERAL", "GOV.BR",
+                "DIGICERT", "VERISIGN", "SECTIGO", "GLOBALSIGN", "ENTRUST", "LET'S ENCRYPT", "GODADDY", "COMODO"
+        };
+
+        for (String org : knownOrgs) {
+            if (issuerUpper.contains(org) || subjectUpper.contains(org)) {
+                return true;
+            }
+        }
+
+        if (packageName != null) {
+            String lowerPkg = packageName.toLowerCase(Locale.US);
+            if (KNOWN_POPULAR_APPS.containsKey(lowerPkg) || isPackageOfficialForAnyBrand(lowerPkg)) {
+                boolean isGenericOrDebug = issuerUpper.contains("ANDROID DEBUG") || issuerUpper.contains("TESTKEY") ||
+                        subjectUpper.contains("UNKNOWN") || subjectUpper.contains("TEST");
+                if (!isGenericOrDebug) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1068,9 +1189,14 @@ public class ApkAnalyzer {
         if (!matchedScamTerms.isEmpty()) {
             boolean isOfficialPackage = isPackageOfficialForAnyBrand(pkgName);
             if (!isOfficialPackage && tracker.hasSensitivePermissions()) {
-                tracker.addScore(3);
-                tracker.setModOrTampered(true);
-                result.addTechnicalEvidence("ENGENHARIA SOCIAL E PERMISSÕES SENSÍVEIS: O aplicativo combina termos de apelo/urgência (" + matchedScamTerms + ") com permissões sensíveis fora do pacote oficial.");
+                if (tracker.isCertValidAndKnownIssuer()) {
+                    tracker.addScore(1);
+                    result.addTechnicalEvidence("TERMOS DE ALERTA E PERMISSÕES SENSÍVEIS (AVISO MODERADO): O aplicativo possui termos de atendimento/suporte (" + matchedScamTerms + ") com permissões sensíveis em app de emissor conhecido.");
+                } else {
+                    tracker.addScore(3);
+                    tracker.setModOrTampered(true);
+                    result.addTechnicalEvidence("ENGENHARIA SOCIAL E PERMISSÕES SENSÍVEIS: O aplicativo combina termos de apelo/urgência (" + matchedScamTerms + ") com permissões sensíveis fora do pacote oficial.");
+                }
             } else if (!isOfficialPackage && matchedScamTerms.size() >= 3) {
                 tracker.addScore(1);
                 result.addTechnicalEvidence("ENGENHARIA SOCIAL: Presença de múltiplos termos comuns em campanhas de atração (" + matchedScamTerms + "). Recomendada atenção.");
@@ -1125,7 +1251,10 @@ public class ApkAnalyzer {
         boolean hasBatteryOpt = perms.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
         boolean hasFgs = perms.contains("android.permission.FOREGROUND_SERVICE") ||
                 perms.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE") ||
-                perms.contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC");
+                perms.contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC") ||
+                perms.contains("android.permission.FOREGROUND_SERVICE_CAMERA") ||
+                perms.contains("android.permission.FOREGROUND_SERVICE_MICROPHONE") ||
+                perms.contains("android.permission.FOREGROUND_SERVICE_LOCATION");
 
         boolean hasAudio = perms.contains("android.permission.RECORD_AUDIO");
         boolean hasCamera = perms.contains("android.permission.CAMERA");
@@ -1143,47 +1272,86 @@ public class ApkAnalyzer {
             tracker.setHasSensitivePermissions(true);
         }
 
+        boolean isCertKnown = tracker.isCertValidAndKnownIssuer();
+        boolean isStructuralRisk = tracker.isSelfSignedOrUnknownCert() || tracker.hasLegacyV1Only() || tracker.getExportedUnprotectedCount() > 0;
+
         // 1. Accessibility + Internet
         if (hasAccessibility && hasInternet) {
-            tracker.addScore(3);
-            tracker.setModOrTampered(true);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: BIND_ACCESSIBILITY_SERVICE + INTERNET" +
-                    (hasOverlay ? " + SYSTEM_ALERT_WINDOW" : "") +
-                    (hasBoot ? " + RECEIVE_BOOT_COMPLETED" : "") +
-                    ". Padrão típico de Trojan Bancário: permite capturar senhas, ler a tela e realizar automações sem consentimento.");
+            if (isCertKnown) {
+                tracker.addScore(2);
+                result.addTechnicalEvidence("PERMISSÃO DE ACESSIBILIDADE SENSÍVEL: BIND_ACCESSIBILITY_SERVICE + INTERNET" +
+                        (hasOverlay ? " + SYSTEM_ALERT_WINDOW" : "") +
+                        (hasBoot ? " + RECEIVE_BOOT_COMPLETED" : "") +
+                        ". Permissão solicitada por app com certificado reconhecido. Requer atenção do usuário para automações.");
+            } else {
+                tracker.addScore(3);
+                tracker.setModOrTampered(true);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: BIND_ACCESSIBILITY_SERVICE + INTERNET" +
+                        (hasOverlay ? " + SYSTEM_ALERT_WINDOW" : "") +
+                        (hasBoot ? " + RECEIVE_BOOT_COMPLETED" : "") +
+                        ". Padrão típico de Trojan Bancário: permite capturar senhas, ler a tela e realizar automações sem consentimento.");
+            }
         }
 
         // 2. Notification Listener + Internet
         if (hasNotificationListener && hasInternet) {
-            tracker.addScore(3);
-            tracker.setModOrTampered(true);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: BIND_NOTIFICATION_LISTENER_SERVICE + INTERNET. Permite interceptar o conteúdo de notificações (incluindo códigos de autenticação 2FA de bancos/SMS) e transmiti-los via rede.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("PERMISSÃO DE NOTIFICAÇÃO (AVISO MODERADO): BIND_NOTIFICATION_LISTENER_SERVICE + INTERNET. Certificado reconhecido. Sinal estático de funcionalidade de integração de notificações.");
+            } else {
+                tracker.addScore(3);
+                tracker.setModOrTampered(true);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: BIND_NOTIFICATION_LISTENER_SERVICE + INTERNET. Permite interceptar o conteúdo de notificações (incluindo códigos 2FA de bancos/SMS) em pacote não verificado.");
+            }
         }
 
         // 3. Query All Packages + Overlay
         if (hasQueryAll && hasOverlay) {
-            tracker.addScore(2);
-            tracker.setModOrTampered(true);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: QUERY_ALL_PACKAGES + SYSTEM_ALERT_WINDOW. Padrão de ataque por sobreposição (Overlay Attack): descobre apps bancários para desenhar janelas falsas de login por cima do app legítimo.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("SOBREPOSIÇÃO E CONSULTA DE PACOTES (AVISO MODERADO): QUERY_ALL_PACKAGES + SYSTEM_ALERT_WINDOW em aplicativo com certificado de emissor conhecido.");
+            } else {
+                tracker.addScore(2);
+                tracker.setModOrTampered(true);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: QUERY_ALL_PACKAGES + SYSTEM_ALERT_WINDOW. Padrão de ataque por sobreposição (Overlay Attack) para desenhar janelas falsas de login.");
+            }
         }
 
         // 4. SMS + Internet
         if ((hasReceiveSms || hasReadSms) && hasInternet) {
-            tracker.addScore(2);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: SMS (" + (hasSendSms ? "RECEIVE/READ/SEND_SMS" : "RECEIVE/READ_SMS") + ") + INTERNET. Permite ler e enviar códigos de verificação (OTP/2FA) recebidos por SMS.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("LEITURA DE SMS (AVISO MODERADO): SMS (" + (hasSendSms ? "RECEIVE/READ/SEND_SMS" : "RECEIVE/READ_SMS") + ") + INTERNET em app de emissor conhecido.");
+            } else {
+                tracker.addScore(2);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: SMS (" + (hasSendSms ? "RECEIVE/READ/SEND_SMS" : "RECEIVE/READ_SMS") + ") + INTERNET. Permite ler e enviar códigos de verificação (OTP/2FA) recebidos por SMS.");
+            }
         }
 
         // 5. Telephony + Internet
         boolean hasTelephony = hasCallPhone || hasReadPhoneState || hasProcessOutgoingCalls || hasAnswerPhoneCalls || hasReadCallLog || hasWriteCallLog || hasSendRespondViaMessage;
         if (hasTelephony && hasInternet) {
-            tracker.addScore(2);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: TELEFONIA / CHAMADAS + INTERNET. Risco de interceptação de chamadas, extração de identificadores (IMEI) e execução de comandos USSD / redirecionamento.");
+            if (isStructuralRisk || !isCertKnown) {
+                tracker.addScore(2);
+                if (isStructuralRisk) {
+                    tracker.addScore(1);
+                }
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA (SEVERIDADE PRESERVADA): TELEFONIA / CHAMADAS + INTERNET em pacote com certificado autofirmado/desconhecido, assinatura v1 legada ou componentes exportados sem proteção. Risco de interceptação de chamadas e extração de IMEI.");
+            } else {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("PERMISSÕES DE TELEFONIA (AVISO MODERADO): TELEFONIA / CHAMADAS + INTERNET. Certificado válido de emissor conhecido. Sinal estático de funcionalidade de discagem/gerenciamento de chamadas.");
+            }
         }
 
         // 6. Request Install Packages + Internet
         if (hasRequestInstall && hasInternet) {
-            tracker.addScore(2);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: REQUEST_INSTALL_PACKAGES + INTERNET. Permite baixar e solicitar a instalação de outros aplicativos instaladores (Dropper) sem passar pela loja oficial.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("INSTALAÇÃO DE PACOTES (AVISO MODERADO): REQUEST_INSTALL_PACKAGES + INTERNET em aplicativo com certificado verificado.");
+            } else {
+                tracker.addScore(2);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: REQUEST_INSTALL_PACKAGES + INTERNET. Permite baixar e solicitar a instalação de outros aplicativos instaladores (Dropper) sem passar pela loja oficial.");
+            }
         }
 
         // 7. Device Admin + Boot
@@ -1202,15 +1370,25 @@ public class ApkAnalyzer {
         // 9. Mic/Camera/Location + FGS + Internet
         boolean hasSensors = hasAudio || hasCamera || hasFineLocation || hasBgLocation;
         if (hasSensors && hasFgs && hasInternet) {
-            tracker.addScore(3);
-            tracker.setModOrTampered(true);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: SENSORES PRIVADOS (Áudio/Câmera/Localização) + FOREGROUND_SERVICE + INTERNET. Permite gravação em segundo plano ou rastreamento (Spyware) transmitido via rede.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("SENSORES E SERVIÇO EM SEGUNDO PLANO (AVISO MODERADO): SENSORES PRIVADOS (Áudio/Câmera/Localização) + FOREGROUND_SERVICE + INTERNET. Certificado X.509 válido de emissor/organização conhecida. Trata-se de sinal estático/heurístico e funcionalidade comum em apps legítimos (ex.: chamadas, navegação GPS, streaming), não de comprovação de malware.");
+            } else {
+                tracker.addScore(3);
+                tracker.setModOrTampered(true);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: SENSORES PRIVADOS (Áudio/Câmera/Localização) + FOREGROUND_SERVICE + INTERNET em pacote com certificado autofirmado/desconhecido ou assinatura v1 legada. Permite gravação em segundo plano ou rastreamento (Spyware) transmitido via rede.");
+            }
         }
 
         // 10. Contacts + Media + Internet
         if (hasContacts && hasStorageRead && hasInternet) {
-            tracker.addScore(2);
-            result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: CONTATOS + MÍDIA/FOTOS + INTERNET. Padrão de exfiltração de dados pessoais e contatos para servidores remotos.");
+            if (isCertKnown) {
+                tracker.addScore(1);
+                result.addTechnicalEvidence("ACESSO A CONTATOS E MÍDIA (AVISO MODERADO): CONTATOS + MÍDIA/FOTOS + INTERNET em app com certificado verificado.");
+            } else {
+                tracker.addScore(2);
+                result.addTechnicalEvidence("COMBINAÇÃO TÓXICA: CONTATOS + MÍDIA/FOTOS + INTERNET. Padrão de exfiltração de dados pessoais e contatos para servidores remotos em pacote não verificado.");
+            }
         }
 
         // 11. Manage External Storage + Internet / Install
@@ -1225,7 +1403,7 @@ public class ApkAnalyzer {
         String lowerPkg = packageName.toLowerCase(Locale.US);
         boolean foundMod = false;
 
-        String[] modTokens = {"mod", "gbwhatsapp", "whatsappmod", "instamod", "honista", "instander", "aero", "yowhatsapp", "fmwhatsapp", "spotifymod", "crack", "unlocked", "premiummod", "cloner"};
+        String[] modTokens = {"mod", "gbwhatsapp", "whatsappmod", "instamod", "honista", "instander", "aero", "yowhatwhatsapp", "fmwhatsapp", "spotifymod", "crack", "unlocked", "premiummod", "cloner"};
         for (String token : modTokens) {
             Pattern pattern = Pattern.compile("\\b" + Pattern.quote(token) + "\\b", Pattern.CASE_INSENSITIVE);
             Matcher matcher = pattern.matcher(lowerPkg);

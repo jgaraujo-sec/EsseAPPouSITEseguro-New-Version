@@ -94,4 +94,11 @@ public class ApkAnalyzerTest {
         assertFalse("gov.br é oficial e não deve ser enganoso",
                 UrlAnalyzer.checkDeceptiveOrLookalikeTarget("gov.br"));
     }
+
+    @Test
+    public void testKnownBrandsAndPopularPackagesMapping() {
+        assertTrue(ApkAnalyzer.KNOWN_POPULAR_APPS.containsKey("com.instagram.android"));
+        assertTrue(ApkAnalyzer.KNOWN_POPULAR_APPS.containsKey("com.whatsapp"));
+        assertTrue(ApkAnalyzer.KNOWN_POPULAR_APPS.containsKey("com.facebook.katana"));
+    }
 }
