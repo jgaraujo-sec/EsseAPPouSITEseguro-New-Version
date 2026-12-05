@@ -494,7 +494,8 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * Renderiza o resultado da análise técnica na tela com 3 níveis de cores (VERDE, AMARELO, VERMELHO).
-     * GARANTE QUE A SEÇÃO TÉCNICA REINICIE SEMPRE FECHADA/RECOLHIDA POR PADRÃO.
+     * A seção técnica reinicia recolhida (View.GONE) no início de cada análise (via clearResultAndAlerts)
+     * e preserva seu estado de expansão/recolhimento selecionado pelo usuário durante respostas progressivas.
      */
     private void displayResult(AnalysisResult result) {
         if (result == null) return;
@@ -555,14 +556,6 @@ public class MainActivity extends AppCompatActivity {
 
         // Preenche a seção de Detalhes Técnicos organizada em 3 grupos
         populateTechnicalGroups(result);
-
-        // Reseta EXPLICITAMENTE a seção técnica para RECOLHIDA / FECHADA a cada novo resultado
-        if (layoutTechnicalDetails != null) {
-            layoutTechnicalDetails.setVisibility(View.GONE);
-        }
-        if (btnToggleTechnicalDetails != null) {
-            btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
-        }
 
         // Rola suavemente até o cartão de resultado
         if (mainScroll != null && cardResultContainer != null) {
