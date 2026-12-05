@@ -27,6 +27,13 @@
    - Todos os arquivos estáticos na pasta existente `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) foram atualizados e alinhados às capacidades reais do app.
    - Atualizada **APENAS** a data de atualização das páginas (4 de dezembro de 2026), **OMITINDO** totalmente qualquer data de publicação.
 
+5. **Botão de Compartilhamento Seguro e Limpeza de Duplicações no Relatório**:
+   - Implementado o botão **"Compartilhar resultado"** (`btnShareDiagnostic`) com ícone genérico discreto `ic_share` (`R.drawable.ic_share`), alinhado aos padrões visuais do cartão de resultados e com acessibilidade (`contentDescription`).
+   - Adicionada a linha curta de orientação logo abaixo do botão: *"Envie o resumo por WhatsApp ou outro app para pedir ajuda."*
+   - O compartilhamento é realizado estritamente como resumo textual legível (`text/plain`) via `Intent(Intent.ACTION_SEND)` envolvido em `Intent.createChooser(...)`, sem anexar arquivos APK nem utilizar `FileProvider` ou URIs de arquivo.
+   - Reutiliza exatamente o mesmo resumo textual gerado para *"Copiar diagnóstico"*, protegido contra duplos cliques rápidos (debounce de 1000 ms via `SystemClock.elapsedRealtime()`) e protegido por bloco `try/catch` para evitar crash caso não existam aplicativos de compartilhamento no dispositivo.
+   - Efetuada a correção de duplicações de texto no relatório de inspeção de APK (como a exibição repetida do hash SHA-256 e repetição de evidências entre a seção *"Rede e DNS"* e os detalhes técnicos de *"Pacote APK"*).
+
 ---
 
 ## 🛠️ 2. Decisão Técnica sobre APIs de Inteligência

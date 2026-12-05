@@ -8,4 +8,10 @@
     <string name="what_app_verifies">O que o app verifica</string>
     <string name="notice_title">Aviso</string>
     <string name="notice_dismiss">Entendi</string>
+    <string name="share_result">Compartilhar resultado</string>
+    <string name="share_hint">Envie o resumo por WhatsApp ou outro app para pedir ajuda.</string>
+    <string name="share_content_description">Compartilhar resumo do diagnóstico para redes sociais ou outros aplicativos</string>
+    <string name="share_chooser_title">Compartilhar resultado</string>
+    <string name="no_result_to_share">Nenhum resultado de análise para compartilhar.</string>
+    <string name="share_error">Não foi possível abrir o menu de compartilhamento.</string>
 </resources>

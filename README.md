@@ -60,6 +60,13 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
   - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, preservando o estado de expansão/recolhimento selecionado pelo usuário durante respostas assíncronas do mesmo `requestId`.
 - **Modal de Aviso Responsivo (`dialog_notice.xml`)**:
   - Estruturado em `LinearLayout` vertical com `ScrollView` flexível (`0dp` / `weight=1`) e botão **"Entendi" fixo na parte inferior**, garantindo leitura perfeita de comunicados do sistema em qualquer tamanho de tela.
+- **Botão "Compartilhar resultado" & Orientação Curta**:
+  - Disponibiliza botão bonito e organizado com ícone genérico discreto `ic_share` ao lado do rótulo *"Compartilhar resultado"*, com cantos arredondados (`10dp`) e espaçamento equilibrado.
+  - Acompanhado de uma linha curta e discreta de orientação: *"Envie o resumo por WhatsApp ou outro app para pedir ajuda."*
+  - Visibilidade sincronizada com o cartão de resultados (`View.GONE` quando não há resultado exibido).
+  - Transmite estritamente texto simples legível (`text/plain`) via chooser nativo (`Intent.ACTION_SEND`), sem anexar arquivo APK nem usar `FileProvider`, reutilizando o mesmo resumo formatado de *"Copiar diagnóstico"* com proteção contra duplos cliques rápidos.
+- **Deduplicação de Evidências no Relatório de Inspeção de APK**:
+  - Elimina repetições acidentais de texto (como o hash SHA-256 e duplicidades de evidências entre a seção *"Rede e DNS"* e *"Pacote APK"*), garantindo relatórios visualmente limpos tanto na tela quanto na cópia e no compartilhamento.
 
 ---
 

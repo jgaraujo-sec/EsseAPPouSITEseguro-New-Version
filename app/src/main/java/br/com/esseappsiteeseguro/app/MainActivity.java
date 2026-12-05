@@ -1,5 +1,6 @@
 package br.com.esseappsiteeseguro.app;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -10,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.text.Html;
 import android.view.View;
@@ -25,8 +27,10 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -85,6 +89,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvExplanationText;
 
     private MaterialButton btnCopyDiagnostic;
+    private MaterialButton btnShareDiagnostic;
+    private TextView tvShareHint;
     private MaterialButton btnToggleTechnicalDetails;
     private LinearLayout layoutTechnicalDetails;
     private TextView tvEvidencesNetworkDns;
@@ -107,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
 
     private AnalysisResult lastResult;
     private long currentAnalysisId = 0L;
+    private long lastShareClickTime = 0L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -185,6 +192,8 @@ public class MainActivity extends AppCompatActivity {
         tvExplanationText = findViewById(R.id.tvExplanationText);
 
         btnCopyDiagnostic = findViewById(R.id.btnCopyDiagnostic);
+        btnShareDiagnostic = findViewById(R.id.btnShareDiagnostic);
+        tvShareHint = findViewById(R.id.tvShareHint);
         btnToggleTechnicalDetails = findViewById(R.id.btnToggleTechnicalDetails);
         layoutTechnicalDetails = findViewById(R.id.layoutTechnicalDetails);
         tvEvidencesNetworkDns = findViewById(R.id.tvEvidencesNetworkDns);
@@ -241,6 +250,10 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnCopyDiagnostic != null) {
             btnCopyDiagnostic.setOnClickListener(v -> copyDiagnosticToClipboard());
+        }
+
+        if (btnShareDiagnostic != null) {
+            btnShareDiagnostic.setOnClickListener(v -> shareDiagnosticResult());
         }
 
         if (btnClearResult != null) {
@@ -575,6 +588,8 @@ public class MainActivity extends AppCompatActivity {
     private void populateTechnicalGroups(AnalysisResult result) {
         if (result == null) return;
 
+        Set<String> categorizedEvidences = new HashSet<>();
+
         // GRUPO 1: REDE E DNS
         StringBuilder netHtmlSb = new StringBuilder();
         if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
@@ -586,6 +601,7 @@ public class MainActivity extends AppCompatActivity {
         boolean hasNetEvidences = false;
         if (result.getTechnicalEvidences() != null) {
             for (String ev : result.getTechnicalEvidences()) {
+                if (ev == null) continue;
                 String evLower = ev.toLowerCase(Locale.US);
                 if (evLower.contains("conexão") || evLower.contains("dns") || evLower.contains("https") ||
                         evLower.contains("http") || evLower.contains("ip") || evLower.contains("punycode") ||
@@ -593,6 +609,7 @@ public class MainActivity extends AppCompatActivity {
                         evLower.contains("unknownhostexception")) {
                     netHtmlSb.append("• ").append(formatEvidenceHtml(ev)).append("<br>");
                     hasNetEvidences = true;
+                    categorizedEvidences.add(ev);
                 }
             }
         }
@@ -649,7 +666,18 @@ public class MainActivity extends AppCompatActivity {
             }
             boolean hasApkEvidences = false;
             if (result.getTechnicalEvidences() != null) {
+                Set<String> seenApkEvidences = new HashSet<>();
                 for (String ev : result.getTechnicalEvidences()) {
+                    if (ev == null) continue;
+                    // Evita duplicação de cabeçalhos do pacote (SHA-256, Pacote, Versão, Rótulo já formatados acima)
+                    if (ev.startsWith("SHA-256:") || ev.startsWith("Nome do Pacote:") || ev.startsWith("Versão do App:") || ev.startsWith("Rótulo do App:")) {
+                        continue;
+                    }
+                    // Evita duplicação de evidências já exibidas no Grupo 1 (Rede e DNS) ou duplicadas no mesmo grupo
+                    if (categorizedEvidences.contains(ev) || seenApkEvidences.contains(ev)) {
+                        continue;
+                    }
+                    seenApkEvidences.add(ev);
                     apkHtmlSb.append("• ").append(formatEvidenceHtml(ev)).append("<br>");
                     hasApkEvidences = true;
                 }
@@ -668,8 +696,11 @@ public class MainActivity extends AppCompatActivity {
         if (tvTechnicalEvidences != null) {
             StringBuilder evSb = new StringBuilder();
             if (result.getTechnicalEvidences() != null && !result.getTechnicalEvidences().isEmpty()) {
+                Set<String> seenInternalEv = new HashSet<>();
                 for (String ev : result.getTechnicalEvidences()) {
-                    evSb.append("• ").append(ev).append("\n");
+                    if (ev != null && seenInternalEv.add(ev)) {
+                        evSb.append("• ").append(ev).append("\n");
+                    }
                 }
             }
             tvTechnicalEvidences.setText(evSb.toString().trim());
@@ -709,55 +740,96 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
+     * Monta o resumo textual legível do diagnóstico para ser reutilizado tanto no botão "Copiar diagnóstico" quanto no botão "Compartilhar resultado".
+     */
+    private String getDiagnosticSummaryText() {
+        if (lastResult == null) return null;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== ESSE APP OU SITE É SEGURO? - DIAGNÓSTICO ===\n");
+        sb.append("Alvo: ").append(lastResult.getTargetName()).append("\n");
+        sb.append("Alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
+
+        switch (lastResult.getRiskLevel()) {
+            case RED:
+                sb.append("Veredito: Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.\n");
+                break;
+            case YELLOW:
+                sb.append("Veredito: Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.\n");
+                break;
+            case GREEN:
+            default:
+                sb.append("Veredito: Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.\n");
+                break;
+        }
+
+        sb.append("\nOrientação: ").append(lastResult.getExplanationBody()).append("\n\n");
+
+        if (tvEvidencesNetworkDns != null && tvEvidencesNetworkDns.getText() != null && tvEvidencesNetworkDns.getText().length() > 0) {
+            sb.append("--- REDE E DNS ---\n").append(tvEvidencesNetworkDns.getText()).append("\n\n");
+        }
+        if (tvEvidencesReputation != null && tvEvidencesReputation.getText() != null && tvEvidencesReputation.getText().length() > 0) {
+            sb.append("--- REPUTAÇÃO E FONTES ---\n").append(tvEvidencesReputation.getText()).append("\n\n");
+        }
+        if (tvEvidencesApkPackage != null && tvEvidencesApkPackage.getText() != null && tvEvidencesApkPackage.getText().length() > 0) {
+            sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
+        }
+
+        sb.append("Gerado pelo aplicativo Esse APP ou Site é seguro?.");
+        return sb.toString();
+    }
+
+    /**
      * Copia o diagnóstico estruturado completo para a Área de Transferência.
      */
     private void copyDiagnosticToClipboard() {
-        if (lastResult == null) {
+        String diagnosticText = getDiagnosticSummaryText();
+        if (diagnosticText == null || diagnosticText.trim().isEmpty()) {
             Toast.makeText(this, "Nenhum resultado de análise para copiar.", Toast.LENGTH_SHORT).show();
             return;
         }
 
         try {
-            StringBuilder sb = new StringBuilder();
-            sb.append("=== ESSE APP OU SITE É SEGURO? - DIAGNÓSTICO ===\n");
-            sb.append("Alvo: ").append(lastResult.getTargetName()).append("\n");
-            sb.append("Alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
-
-            switch (lastResult.getRiskLevel()) {
-                case RED:
-                    sb.append("Veredito: Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.\n");
-                    break;
-                case YELLOW:
-                    sb.append("Veredito: Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.\n");
-                    break;
-                case GREEN:
-                default:
-                    sb.append("Veredito: Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.\n");
-                    break;
-            }
-
-            sb.append("\nOrientação: ").append(lastResult.getExplanationBody()).append("\n\n");
-
-            if (tvEvidencesNetworkDns != null) {
-                sb.append("--- REDE E DNS ---\n").append(tvEvidencesNetworkDns.getText()).append("\n\n");
-            }
-            if (tvEvidencesReputation != null) {
-                sb.append("--- REPUTAÇÃO E FONTES ---\n").append(tvEvidencesReputation.getText()).append("\n\n");
-            }
-            if (tvEvidencesApkPackage != null) {
-                sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
-            }
-
-            sb.append("Gerado pelo aplicativo Esse APP ou Site é seguro?.");
-
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) {
-                ClipData clip = ClipData.newPlainText("Diagnóstico de Segurança", sb.toString());
+                ClipData clip = ClipData.newPlainText("Diagnóstico de Segurança", diagnosticText);
                 clipboard.setPrimaryClip(clip);
                 Toast.makeText(this, "Diagnóstico copiado para a área de transferência!", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Toast.makeText(this, "Erro ao copiar diagnóstico.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Dispara o Intent de compartilhamento (Intent.ACTION_SEND) com o resumo textual legível do diagnóstico.
+     */
+    private void shareDiagnosticResult() {
+        long currentClickTime = SystemClock.elapsedRealtime();
+        if (currentClickTime - lastShareClickTime < 1000) {
+            return;
+        }
+        lastShareClickTime = currentClickTime;
+
+        String diagnosticText = getDiagnosticSummaryText();
+        if (diagnosticText == null || diagnosticText.trim().isEmpty()) {
+            Toast.makeText(this, getString(R.string.no_result_to_share), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            Intent sendIntent = new Intent();
+            sendIntent.setAction(Intent.ACTION_SEND);
+            sendIntent.putExtra(Intent.EXTRA_SUBJECT, "Diagnóstico de Segurança - Esse APP ou Site é seguro?");
+            sendIntent.putExtra(Intent.EXTRA_TEXT, diagnosticText);
+            sendIntent.setType("text/plain");
+
+            Intent chooserIntent = Intent.createChooser(sendIntent, getString(R.string.share_chooser_title));
+            startActivity(chooserIntent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, getString(R.string.share_error), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, getString(R.string.share_error), Toast.LENGTH_SHORT).show();
         }
     }
 
