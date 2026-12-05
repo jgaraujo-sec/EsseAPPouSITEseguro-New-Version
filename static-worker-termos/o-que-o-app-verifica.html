@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O que o app verifica? - Esse App ou Site é Seguro</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <header>
+        <h1>Esse App ou Site é Seguro</h1>
+        <p>Análise Técnica Anti-Golpe &amp; Verificação Preventiva de Apps e Sites</p>
+        <nav>
+            <a href="index.html">Visão Geral</a>
+            <a href="o-que-o-app-verifica.html" class="active">O que o app verifica?</a>
+            <a href="termos.html">Termos de Serviço</a>
+            <a href="privacidade.html">Política de Privacidade</a>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <section class="card">
+            <h2>🔎 O que o aplicativo verifica?</h2>
+            <div class="date-badge">Última atualização: Março de 2026</div>
+
+            <p>Conheça a abrangência técnica, os controles da interface e os limites operacionais das verificações efetuadas pelo aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>):</p>
+
+            <h3>1. Sites, Links e Endereços Web</h3>
+            <ul>
+                <li><strong>Sinais de Imitação e Phishing:</strong> Mapeia indícios visuais e estruturais de imitação de instituições financeiras, lojas virtuais e órgãos públicos oficiais (como Gov.br, Receita Federal, Caixa Tem, Banco do Brasil, Itaú, Bradesco, Santander, Nubank, Correios e Detran).</li>
+                <li><strong>Truques no Endereço:</strong> Detecta uso de caracteres disfarçados (homógrafos / Punycode <code>xn--</code>), uso do caractere <code>@</code> na autoridade da URL, marca oficial em subdomínios externos (<em>brand stuffing</em>), falso <code>www</code>, excesso de hífens/subdomínios e <em>typosquatting</em> (erros propositais de digitação).</li>
+                <li><strong>Redirecionamentos e Downloads Diretos:</strong> Identifica encurtadores de links, portas não padrão, dupla codificação (<code>%25</code>), parâmetros de redirecionamento aberto (<em>open redirect</em>) e gatilhos de download direto de executáveis (<code>.apk</code>, <code>.exe</code>, <code>.msi</code>).</li>
+                <li><strong>Conexões e Certificados SSL/TLS:</strong> Valida a presença de certificado SSL/TLS ativo e rastreia cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
+                <li><strong>Análise Local + Consulta Remota Leve:</strong> Combina heurística estática local com checagens remotas leves a bases públicas de inteligência (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura, com timeout estrito de 3 segundos e <strong>fallback offline local imediato</strong> em caso de falha de conexão, sem rede ou lentidão.</li>
+            </ul>
+
+            <h3>2. Aplicativos e Arquivos Instaladores (APK)</h3>
+            <ul>
+                <li><strong>Inspeção 100% Local e Offline no Aparelho:</strong> Toda a verificação de arquivos APK ocorre inteiramente dentro do próprio dispositivo Android do usuário. <strong>O arquivo binário APK NUNCA é enviado para a internet</strong>, não é copiado para servidores externos e o aplicativo não instala nem executa o pacote analisado.</li>
+                <li><strong>Sem Reputação Online de APK em Tempo Real:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é 100% estático e local no dispositivo.</li>
+                <li><strong>Trava de Segurança Pré-Leitura (Até 250 MB / 262.144.000 bytes):</strong> Interrompe a leitura de arquivos APK superiores a 250 MB antes de qualquer abertura de fluxo de dados para prevenir estouro de memória RAM (<em>Out Of Memory - OOM</em>).</li>
+                <li><strong>Identidade e Hash SHA-256:</strong> Extrai o nome do pacote e gera a assinatura digital única de Hash SHA-256 do arquivo.</li>
+                <li><strong>Certificados X.509 e Esquemas de Assinatura:</strong> Identifica certificados de teste/depuração (<em>Android Debug / AOSP Test Keys</em>), chaves fracas (&lt; 2048 bits), validades anômalas e esquemas legados (v1 sem v2/v3). Proíbe Alerta Verde para pacotes modificados (MODs).</li>
+                <li><strong>Integridade ZIP, Magic Bytes e Agrupamento de Repetições:</strong> Detecta ataques <em>Zip Slip</em> (<code>../</code>), <em>Zip Bomb</em> e exibe resumo consolidado de entradas duplicadas. Inspeciona os primeiros bytes (<em>magic bytes</em> <code>PK</code>, <code>DEX</code>, <code>ELF</code>, <code>#!</code>) para localizar cargas ocultas mascaradas sob extensões de mídia. Agrupa repetições de bibliotecas nativas (<code>.so</code>), scripts e shaders (<code>.sh</code>) e URLs/IPs embutidos.</li>
+                <li><strong>Combinações Tóxicas de Permissões:</strong> Monitora 11 cruzamentos de alto risco no manifesto (Acessibilidade + Internet, Leitura de Notificações/2FA + Internet, Sobreposição de Tela + Busca de Apps Bancários, SMS + Internet e Administrador do Dispositivo + Boot).</li>
+            </ul>
+
+            <h3>3. Controles do Resultado e Interface</h3>
+            <ul>
+                <li><strong>Rótulos Atualizados:</strong> O aplicativo dispõe dos botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code>, <code>"Limpar resultado"</code> e <code>"Compartilhar"</code>.</li>
+                <li><strong>Manutenção do Estado de Expansão:</strong> Quando a resposta remota chega do servidor, a seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise.</li>
+                <li><strong>Botão Compartilhar:</strong> Envia <strong>apenas o resumo textual do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita ao aplicativo de destino selecionado pelo usuário.</li>
+                <li><strong>Janela de Notificação com Rolagem:</strong> Modal de avisos do sistema (<code>dialog_notice.xml</code>) com estrutura vertical de rolagem (<code>ScrollView</code>) e botão "Entendi" fixo na parte inferior.</li>
+            </ul>
+
+            <h3>4. Apoio Preventivo, Falsos Positivos e Limites da Análise</h3>
+            <ul>
+                <li><strong>Ferramenta de Apoio Preventivo e Heurístico:</strong> O aplicativo atua como um auxiliar preventivo de análise estática e heurística.</li>
+                <li><strong>Falsos Positivos e Falsos Negativos:</strong> Por utilizar regras estatísticas, pode emitir alertas amarelados em itens legítimos (falsos positivos) ou não detectar ameaças inéditas ou ataques de dia zero (falsos negativos).</li>
+                <li><strong>Limites de Garantia:</strong> O aplicativo não garante segurança absoluta, não substitui antivírus completo com verificação em tempo real, ambientes de execução isolada (sandbox dinâmico), análise pericial forense, proteções nativas do sistema operacional Android ou confirmação nos canais oficiais das instituições (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).</li>
+            </ul>
+
+            <div class="contact-box">
+                <p><strong>Desenvolvedor / Responsável Técnico:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
+                <p><strong>E-mail Oficial de Privacidade &amp; Suporte:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Esse App ou Site é Seguro. Desenvolvedor: Jeovane Guimarães Araujo (JG Araújo).</p>
+        <p>E-mail oficial: esseappousiteseguro@gmail.com</p>
+    </footer>
+
+</body>
+</html>

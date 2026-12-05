@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termos de Serviço - Esse App ou Site é Seguro</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <header>
+        <h1>Esse App ou Site é Seguro</h1>
+        <p>Análise Técnica Anti-Golpe &amp; Verificação Preventiva de Apps e Sites</p>
+        <nav>
+            <a href="index.html">Visão Geral</a>
+            <a href="o-que-o-app-verifica.html">O que o app verifica?</a>
+            <a href="termos.html" class="active">Termos de Serviço</a>
+            <a href="privacidade.html">Política de Privacidade</a>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <section class="card">
+            <h2>📜 Termos de Serviço</h2>
+            <div class="date-badge">Última atualização: Março de 2026</div>
+
+            <p>Os presentes Termos de Serviço regem a utilização do aplicativo móvel <strong>"Esse App ou Site é Seguro"</strong> (registrado sob o pacote / applicationId <code>br.com.esseappsiteeseguro.app</code>) e de seus serviços de verificação associados.</p>
+
+            <h3>1. Aceitação dos Termos</h3>
+            <p>Ao utilizar o aplicativo ou acessar qualquer um de seus recursos de verificação, você concorda expressamente com os presentes Termos de Serviço e com a nossa Política de Privacidade. Caso não concorde com qualquer disposição aqui estabelecida, orientamos interromper o uso do aplicativo.</p>
+
+            <h3>2. Natureza Estática, Preventiva, Informativa e Heurística</h3>
+            <p>O aplicativo foi desenvolvido com caráter exclusivamente <strong>preventivo, informativo, educativo e de apoio heurístico</strong>. Sua finalidade é auxiliar o usuário a identificar potenciais indícios de engenharia social, fraudes financeiras, phishing e aplicativos modificados ou maliciosos em ambiente Android.</p>
+            <div class="alert-box">
+                <strong>⚠️ AVISO IMPORTANTE SOBRE LIMITAÇÕES:</strong>
+                <ul>
+                    <li><strong>Falsos Positivos e Falsos Negativos:</strong> Por utilizar algoritmos heurísticos, estatísticos e regras de inspeção local, o aplicativo pode emitir alertas amarelados em itens legítimos (falsos positivos) ou deixar de identificar ameaças inéditas ou ataques de dia zero / zero-day (falsos negativos).</li>
+                    <li><strong>Ausência de Garantia Absoluta:</strong> Nenhuma análise técnica garante 100% de infalibilidade ou segurança absoluta. O aplicativo <strong>não substitui um antivírus completo com verificação em tempo real, ambientes de execução isolada (sandbox dinâmico), perícia forense especializada, as proteções nativas do sistema operacional Android ou a avaliação humana</strong>.</li>
+                </ul>
+            </div>
+
+            <h3>3. Análise Local e Offline de Arquivos APK (Até 250 MB)</h3>
+            <ul>
+                <li><strong>Processamento 100% Local no Dispositivo:</strong> A análise de arquivos instaladores (APK) é realizada inteiramente de forma local e offline no próprio aparelho Android do usuário.</li>
+                <li><strong>Proibição de Upload do Binário APK:</strong> O arquivo binário APK permanece estritamente no dispositivo do usuário e <strong>NUNCA é enviado, transmitido ou copiado para a internet ou para servidores externos</strong>. É estritamente proibido tentar carregar ou enviar arquivos APK para o servidor intermediário.</li>
+                <li><strong>Sem Instalação ou Execução:</strong> O aplicativo não instala, não executa e não roda os arquivos instaladores analisados.</li>
+                <li><strong>Ausência de Reputação Online de APK:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é 100% estático e local no dispositivo.</li>
+                <li><strong>Limite Estrito Pré-Leitura (250 MB / 262.144.000 bytes):</strong> Para preservar a integridade da memória RAM do dispositivo Android e prevenir falhas de falta de memória (OOM), arquivos APK com tamanho superior a 250 MB têm a leitura interrompida imediatamente antes de qualquer abertura de fluxo de dados.</li>
+            </ul>
+
+            <h3>4. Verificação de Sites, Links e Endereços Web</h3>
+            <ul>
+                <li><strong>Análise Local + Consultas Remotas Leves:</strong> Quando a verificação online está ativa, o aplicativo realiza checagens técnicas locais e consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura com o servidor central.</li>
+                <li><strong>Fallback Offline Imediato:</strong> Em caso de ausência de sinal de rede, falha de comunicação ou timeout estrito de 3 segundos no servidor, o aplicativo realiza <strong>fallback offline local imediato</strong>, apresentando o resultado com base na análise heurística local.</li>
+                <li><strong>Verificações Técnicas:</strong> Executa checagem de certificados SSL/TLS, resoluções DNS e acompanhamento controlado de cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
+                <li><strong>Sem Interferência Indevida:</strong> As checagens operam sem promessa de infalibilidade e sem realizar interferência indevida em sistemas ou servidores de terceiros.</li>
+            </ul>
+
+            <h3>5. Controles do Usuário e Compartilhamento Resumido</h3>
+            <ul>
+                <li><strong>Interface e Rótulos Atualizados:</strong> O aplicativo disponibiliza os botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão <code>View.GONE</code>), <code>"Limpar resultado"</code> (para resetar a análise) e <code>"Compartilhar"</code>.</li>
+                <li><strong>Manutenção da Expansão Técnica:</strong> A seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise quando a resposta remota chega do servidor.</li>
+                <li><strong>Regra do Compartilhamento:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita aos termos e regras do aplicativo de destino selecionado pelo usuário.</li>
+            </ul>
+
+            <h3>6. Responsabilidade do Usuário e Confirmação Oficial</h3>
+            <p>A decisão e responsabilidade final ao abrir links, navegar em sites ou instalar aplicativos pertencem exclusivamente ao usuário. Recomendamos sempre a confirmação prévia de operações, cobranças ou envio de dados sensíveis diretamente nos canais oficiais de atendimento dos órgãos de autoridade e instituições:</p>
+            <ul>
+                <li>CERT.br (Centro de Estudos, Resposta e Tratamento de Incidentes de Segurança no Brasil)</li>
+                <li>Consumidor.gov.br</li>
+                <li>Anatel (Agência Nacional de Telecomunicações)</li>
+                <li>Banco Central do Brasil (Alerta de Golpes)</li>
+                <li>Polícia Federal</li>
+            </ul>
+
+            <h3>7. Governança e Contato Oficial</h3>
+            <div class="contact-box">
+                <p><strong>Desenvolvedor / Responsável Técnico:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
+                <p><strong>E-mail Oficial de Suporte &amp; Privacidade:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Esse App ou Site é Seguro. Desenvolvido por Jeovane Guimarães Araujo (JG Araújo).</p>
+        <p>E-mail oficial: esseappousiteseguro@gmail.com</p>
+    </footer>
+
+</body>
+</html>

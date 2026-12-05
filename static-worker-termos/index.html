@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Transparência, Termos e Privacidade - Esse App ou Site é Seguro</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <header>
+        <h1>Esse App ou Site é Seguro</h1>
+        <p>Análise Técnica Anti-Golpe &amp; Verificação Preventiva de Apps e Sites</p>
+        <nav>
+            <a href="index.html" class="active">Visão Geral</a>
+            <a href="o-que-o-app-verifica.html">O que o app verifica?</a>
+            <a href="termos.html">Termos de Serviço</a>
+            <a href="privacidade.html">Política de Privacidade</a>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <section class="card">
+            <h2>🛡️ Portal de Transparência e Documentação Oficial</h2>
+            <div class="date-badge">Última atualização: Março de 2026</div>
+
+            <p>Bem-vindo ao portal oficial de transparência do aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>). Este ambiente disponibiliza a documentação jurídica e técnica atualizada do sistema, abrangendo o seu funcionamento, limites operacionais e políticas de proteção de dados.</p>
+
+            <h3>📌 Resumo da Arquitetura &amp; Princípios Operacionais</h3>
+            <ul>
+                <li><strong>Processamento Local-First em Arquivos APK:</strong> A verificação de arquivos instaladores (APK) é executada <strong>100% de forma local e offline no próprio dispositivo Android do usuário (até 250 MB / 262.144.000 bytes)</strong>. O arquivo binário APK NUNCA é enviado, transmitido ou carregado na internet ou para servidores externos.</li>
+                <li><strong>Ausência de Reputação Online de APK:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é estritamente estático e local no dispositivo.</li>
+                <li><strong>Checagem Leve de URLs &amp; Resiliência de Conexão:</strong> A análise de sites e links combina regras heurísticas locais no aparelho com consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish). Em caso de ausência de sinal, falha de rede ou timeout estrito de 3 segundos, o aplicativo executa <strong>fallback offline local imediato</strong>.</li>
+                <li><strong>Recursos da Interface e Rótulos Atualizados:</strong> O aplicativo dispõe dos botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão e mantendo o estado de expansão na mesma análise ao receber a resposta remota), <code>"Limpar resultado"</code> (para nova verificação) e <code>"Compartilhar"</code>.</li>
+                <li><strong>Compartilhamento Consciente:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas um resumo textual do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita ao aplicativo de destino selecionado pelo usuário.</li>
+                <li><strong>Agrupamento de Repetições:</strong> Organização técnica eficiente que agrupa repetições de bibliotecas nativas (<code>.so</code>), scripts e shaders (<code>.sh</code>) e URLs/IPs encontrados no pacote.</li>
+                <li><strong>Modal de Notificação Responsivo:</strong> Janela de avisos do sistema (<code>dialog_notice.xml</code>) com estrutura vertical de rolagem (<code>ScrollView</code>) e botão "Entendi" fixo na parte inferior.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>📜 Documentos e Páginas Inerentes</h2>
+            <p>Acesse o detalhamento completo de cada seção correspondente:</p>
+
+            <ul>
+                <li><strong><a href="o-que-o-app-verifica.html" style="color: var(--accent-blue);">O que o app verifica?</a></strong> — Detalhamento técnico da análise de URLs, verificação de certificados SSL/TLS, redirecionamentos 301/302, limites pré-leitura de 250 MB para APK, integridade ZIP, repetições agrupadas e 11 combinações tóxicas de permissões.</li>
+                <li><strong><a href="termos.html" style="color: var(--accent-blue);">Termos de Serviço</a></strong> — Caráter estático, preventivo e heurístico do aplicativo, isenção de garantia absoluta, não substituição de antivírus completo em tempo real, sandbox dinâmico ou análise pericial forense, proibições de envio de binários e canais oficiais de confirmação.</li>
+                <li><strong><a href="privacidade.html" style="color: var(--accent-blue);">Política de Privacidade (LGPD &amp; GDPR)</a></strong> — Princípios de <em>Privacy by Design</em>, ausência de cadastro, zero coleta de dados pessoais ou identificadores do dispositivo (IMEI, GAID, MAC, GPS) e processamento em memória volátil no servidor intermediário.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>📩 Contato &amp; Governança Oficial</h2>
+            <div class="contact-box">
+                <p><strong>Nome do Aplicativo:</strong> Esse App ou Site é Seguro (<code>br.com.esseappsiteeseguro.app</code>)</p>
+                <p><strong>Responsável Técnico / Desenvolvedor:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
+                <p><strong>E-mail Oficial de Suporte &amp; Privacidade:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Esse App ou Site é Seguro. Desenvolvido por Jeovane Guimarães Araujo (JG Araújo).</p>
+        <p>E-mail oficial: esseappousiteseguro@gmail.com</p>
+    </footer>
+
+</body>
+</html>

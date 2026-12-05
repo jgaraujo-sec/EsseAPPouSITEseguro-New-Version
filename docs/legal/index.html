@@ -61,6 +61,7 @@
             justify-content: center;
             gap: 1rem;
             margin-top: 1.2rem;
+            flex-wrap: wrap;
         }
 
         nav a {
@@ -185,10 +186,11 @@
 
     <header>
         <h1>Esse APP ou Site é seguro?</h1>
-        <p>Análise Técnica Anti-Golpe &amp; Verificação de Apps e Sites</p>
+        <p>Análise Técnica Anti-Golpe &amp; Verificação Preventiva de Apps e Sites</p>
         <nav>
             <a href="#termos">Termos de Serviço</a>
             <a href="#privacidade">Política de Privacidade</a>
+            <a href="#verifica">O que o app verifica</a>
             <a href="#contato">Contato &amp; Suporte</a>
         </nav>
     </header>
@@ -198,28 +200,45 @@
         <!-- TERMOS DE SERVIÇO -->
         <section id="termos" class="card">
             <h2>📜 Termos de Serviço</h2>
-            <p>Última atualização: 29 de novembro de 2026</p>
+            <p><span class="badge">Última atualização: Março de 2026</span></p>
+
+            <p style="margin-top: 1rem;">Os presentes Termos de Serviço regem a utilização do aplicativo móvel <strong>"Esse APP ou Site é seguro?"</strong> (registrado sob o pacote <code>br.com.esseappsiteeseguro.app</code>) e de seus serviços de verificação associados.</p>
 
             <h3>1. Aceitação dos Termos</h3>
-            <p>Ao utilizar o aplicativo <strong>"Esse APP ou Site é seguro?"</strong> ou acessar suas funcionalidades de análise, você concorda expressamente com os presentes Termos de Serviço e com a nossa Política de Privacidade. Caso não concorde com qualquer disposição aqui apresentada, orientamos interromper o uso da aplicação.</p>
+            <p>Ao utilizar o aplicativo ou acessar qualquer um de seus recursos de verificação, você concorda expressamente com os presentes Termos de Serviço e com a nossa Política de Privacidade. Caso não concorde com qualquer disposição aqui estabelecida, orientamos interromper o uso da aplicação.</p>
 
-            <h3>2. Finalidade e Escopo do Serviço</h3>
-            <p>O aplicativo tem caráter exclusivamente <strong>educacional, preventivo e informativo</strong>. Sua finalidade é auxiliar o usuário a identificar potenciais riscos de engenharia social, fraudes financeiras, golpes, phishing e aplicativos maliciosos em ambiente Android.</p>
+            <h3>2. Natureza Estática, Preventiva, Informativa e Heurística</h3>
+            <p>O aplicativo foi desenvolvido com caráter exclusivamente <strong>preventivo, informativo, educativo e de apoio heurístico</strong>. Sua finalidade é auxiliar o usuário a identificar potenciais indícios de engenharia social, fraudes financeiras, phishing e aplicativos modificados ou maliciosos em ambiente Android.</p>
 
-            <h3>3. Funcionamento da Análise Técnica</h3>
+            <h3>3. Análise Local e Offline de Arquivos APK (Até 250 MB)</h3>
             <ul>
-                <li><strong>Análise de URLs, Links e Sites:</strong> Para verificar a reputação e a segurança de links e sites, o aplicativo realiza checagens técnicas de rede, resolução DNS, validação de certificados SSL/TLS e acompanhamento controlado de cadeias de redirecionamento HTTP/HTTPS quando a verificação online estiver ativa, combinadas ao uso de bases e listas locais de referência contra phishing, truques visuais no endereço (homógrafos/Punycode xn--) e mascaramento de marcas em subdomínios, operando sem promessa de infalibilidade e sem realizar interferência indevida em sistemas de terceiros.</li>
-                <li><strong>Análise Local e Offline de Instaladores APK:</strong> A verificação de arquivos instaladores (APK) é executada <strong>100% de forma local e offline no próprio dispositivo Android do usuário</strong> (até 250 MB / 262.144.000 bytes). O arquivo APK permanece estritamente no dispositivo do usuário, sem envio para servidores externos ou terceiros, e sem instalar ou executar o pacote analisado pelo aplicativo.</li>
+                <li><strong>Processamento 100% Local no Dispositivo:</strong> A verificação de arquivos instaladores (APK) é executada inteiramente de forma local e offline no próprio aparelho Android do usuário.</li>
+                <li><strong>Proibição de Upload do Binário APK:</strong> O arquivo binário APK permanece estritamente no dispositivo do usuário e <strong>NUNCA é enviado, transmitido ou copiado para a internet ou para servidores externos</strong>. É estritamente proibido carregar ou enviar arquivos APK para o servidor intermediário.</li>
+                <li><strong>Sem Instalação ou Execução:</strong> O aplicativo não instala, não executa e não roda os arquivos instaladores analisados.</li>
+                <li><strong>Ausência de Reputação Online de APK:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é 100% estático e local no dispositivo.</li>
+                <li><strong>Limite Estrito Pré-Leitura (250 MB / 262.144.000 bytes):</strong> Para preservar a integridade da memória RAM do dispositivo Android e prevenir falhas de falta de memória (OOM), arquivos APK com tamanho superior a 250 MB têm a leitura interrompida imediatamente antes de qualquer abertura de fluxo de dados.</li>
             </ul>
 
-            <h3>4. Bloqueio de Segurança para Arquivos Acima de 250 MB</h3>
-            <p>Para preservar a integridade da memória RAM do dispositivo Android e prevenir travamentos ou estouro de recursos (OOM), arquivos APK com tamanho superior a <strong>250 MB (262.144.000 bytes)</strong> têm a leitura interrompida imediatamente antes de qualquer leitura ou processamento de dados.</p>
+            <h3>4. Verificação de Sites, Links e Endereços Web</h3>
+            <ul>
+                <li><strong>Análise Local + Consultas Remotas Leves:</strong> Quando a verificação online está ativa, o aplicativo realiza checagens técnicas locais e consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura com o servidor central.</li>
+                <li><strong>Fallback Offline Imediato:</strong> Em caso de ausência de sinal de rede, falha de comunicação ou timeout estrito de 3 segundos no servidor, o aplicativo realiza <strong>fallback offline local imediato</strong>, apresentando o resultado com base na análise heurística local.</li>
+                <li><strong>Verificações Técnicas:</strong> Executa checagem de certificados SSL/TLS, resoluções DNS e acompanhamento controlado de cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
+                <li><strong>Sem Interferência Indevida:</strong> As checagens operam sem promessa de infalibilidade e sem realizar interferência indevida em sistemas ou servidores de terceiros.</li>
+            </ul>
 
-            <h3>5. Limitações da Análise, Falsos Positivos e Isenção de Responsabilidade</h3>
+            <h3>5. Controles do Usuário e Compartilhamento Resumido</h3>
+            <ul>
+                <li><strong>Interface e Rótulos Atualizados:</strong> O aplicativo disponibiliza os botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão <code>View.GONE</code>), <code>"Limpar resultado"</code> e <code>"Compartilhar"</code>.</li>
+                <li><strong>Manutenção da Expansão Técnica:</strong> A seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise quando a resposta remota chega do servidor.</li>
+                <li><strong>Regra do Compartilhamento:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita aos termos e regras do aplicativo de destino selecionado pelo usuário.</li>
+            </ul>
+
+            <h3>6. Limitações da Análise, Falsos Positivos e Isenção de Responsabilidade</h3>
             <div class="alert-box">
-                <strong>⚠️ AVISO IMPORTANTE:</strong> Os diagnósticos e alertas exibidos (Verde, Amarelo e Vermelho) correspondem a uma estimativa heurística e estatística baseada nas regras e bases de conhecimento disponíveis. <strong>Podem ocorrer falsos positivos (alertas em itens legítimos) e falsos negativos (ameaças não detectadas ou de dia zero / zero-day). Não há garantia de segurança absoluta.</strong>
+                <strong>⚠️ AVISO IMPORTANTE SOBRE LIMITAÇÕES:</strong> Os diagnósticos e alertas exibidos (Verde, Amarelo e Vermelho) correspondem a uma estimativa heurística e estatística baseada nas regras e bases de conhecimento disponíveis. <strong>Podem ocorrer falsos positivos (alertas em itens legítimos) e falsos negativos (ameaças não detectadas ou de dia zero / zero-day). Não há garantia de segurança absoluta.</strong>
             </div>
-            <p>O aplicativo não garante segurança absoluta e <strong>não substitui um antivírus completo, as proteções nativas do sistema operacional Android, análise pericial especializada ou avaliação humana</strong>. A responsabilidade ao abrir links, navegar em sites ou instalar aplicativos pertence exclusivamente ao usuário, sendo recomendada a confirmação direta nos canais das autoridades e instituições oficiais:</p>
+            <p>O aplicativo não garante segurança absoluta e <strong>não substitui um antivírus completo com verificação em tempo real, ambientes de execução isolada (sandbox dinâmico), perícia forense especializada, as proteções nativas do sistema operacional Android ou a avaliação humana</strong>. A responsabilidade ao abrir links, navegar em sites ou instalar aplicativos pertence exclusivamente ao usuário, sendo recomendada a confirmação direta nos canais das autoridades e instituições oficiais:</p>
             <ul>
                 <li>CERT.br (Centro de Estudos, Resposta e Tratamento de Incidentes de Segurança no Brasil)</li>
                 <li>Consumidor.gov.br</li>
@@ -228,45 +247,75 @@
                 <li>Polícia Federal</li>
             </ul>
 
-            <h3>6. Proibição de Uso Abusivo ou Automatizado</h3>
-            <p>É estritamente proibido:</p>
-            <ul>
-                <li>Utilizar a aplicação ou o backend intermediário para fins ilícitos, engenharia reversa maliciosa ou disseminação de malware.</li>
-                <li>Realizar requisições automáticas massivas, ataques de negação de serviço (DoS/DDoS) ou explorar indevidamente a infraestrutura do Cloudflare Workers ou das APIs parceiras.</li>
-            </ul>
+            <h3>7. Proibição de Uso Abusivo ou Automatizado</h3>
+            <p>É estritamente proibido utilizar a aplicação ou o backend intermediário para fins ilícitos, engenharia reversa maliciosa, disseminação de malware, requisições automáticas massivas, ataques de negação de serviço (DoS/DDoS) ou exploração indevida da infraestrutura do Cloudflare Workers ou das APIs parceiras.</p>
         </section>
 
         <!-- POLÍTICA DE PRIVACIDADE -->
         <section id="privacidade" class="card">
-            <h2>🔒 Política de Privacidade e Conformidade de Plataforma</h2>
-            <p>Última atualização: 29 de novembro de 2026</p>
+            <h2>🔒 Política de Privacidade &amp; Proteção de Dados (LGPD &amp; GDPR)</h2>
+            <p><span class="badge">Última atualização: Março de 2026</span></p>
 
-            <h3>1. Compromisso com a Privacidade e Normas Globais</h3>
-            <p>A privacidade do usuário é um pilar fundamental do <strong>Esse APP ou Site é seguro?</strong>. Nossa arquitetura foi projetada segundo os princípios de <em>Privacy by Design</em> (Privacidade desde a Concepção) e minimização de dados, em estrito cumprimento das diretrizes de políticas da <strong>Google Play Store (Política de Dados do Usuário)</strong>, da <strong>Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018)</strong> e do <strong>Regulamento Geral sobre a Proteção de Dados (GDPR)</strong>.</p>
+            <h3 style="margin-top: 1rem;">1. Compromisso com a Privacidade e Normas Globais</h3>
+            <p>A privacidade do usuário é um pilar fundamental do <strong>Esse APP ou Site é seguro?</strong>. Nossa arquitetura foi projetada segundo os princípios de <em>Privacy by Design</em> (Privacidade desde a Concepção) e minimização estrita de dados, em estrito cumprimento das diretrizes de políticas da <strong>Google Play Store (Política de Dados do Usuário)</strong>, da <strong>Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018)</strong> e do <strong>Regulamento Geral sobre a Proteção de Dados (GDPR)</strong>.</p>
 
-            <h3>2. Ausência de Cadastro e Conta</h3>
-            <p>O aplicativo <strong>não exige nem solicita qualquer tipo de cadastro, login, formulário ou criação de conta</strong>. Nenhuma informação pessoal de identificação (como nome, CPF, telefone ou e-mail) é solicitada ao utilizar as funcionalidades de verificação.</p>
+            <h3>2. Ausência Total de Cadastro e Criação de Conta</h3>
+            <p>O aplicativo <strong>não exige nem solicita qualquer tipo de cadastro, login, formulário ou criação de conta</strong>. Nenhuma informação pessoal de identificação (como nome, CPF, telefone ou e-mail) é solicitada para utilizar as funcionalidades de verificação.</p>
 
             <h3>3. Não Coleta de Dados Pessoais e Auditabilidade do Código</h3>
             <ul>
-                <li><strong>Zero Coleta de Identificadores:</strong> Não coletamos nem lemos endereço MAC, ID de publicidade (GAID), IMEI, número de série ou localização por GPS.</li>
-                <li><strong>Sem Rastreamento de Navegação:</strong> Não monitoramos nem registramos o histórico de navegação geral do usuário.</li>
-                <li><strong>Impossibilidade de Coleta e Auditoria Aberta:</strong> Não há nenhuma funcionalidade ou biblioteca de coleta de dados pessoais integrada ao aplicativo. Qualquer auditor, autoridade ou desenvolvedor pode verificar diretamente no código-fonte disponibilizado a total ausência de ferramentas de rastreamento (trackers), redes de anúncios ou coletores de telemetria.</li>
+                <li><strong>Zero Coleta de Dados Pessoais:</strong> Não há nenhuma coleta, armazenamento, processamento ou transmissão de dados pessoais de identificação.</li>
+                <li><strong>Zero Coleta de Identificadores do Dispositivo:</strong> Não coletamos e não lemos endereço MAC, ID de publicidade (GAID), IMEI, número de série ou localização por GPS.</li>
+                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP.</li>
+                <li><strong>Auditabilidade Aberta no Código-Fonte:</strong> A ausência total de mecanismos de coleta pode ser confirmada diretamente no código-fonte do projeto, no qual é possível verificar a inexistência de rastreadores (<em>trackers</em>), redes de anúncios (<em>ad networks</em>) ou coletores de telemetria.</li>
             </ul>
 
-            <h3>4. Tratamento de URLs e Processamento no Backend Intermediário</h3>
-            <p>Quando o usuário submete uma URL para verificação:</p>
+            <h3>4. Tratamento de URLs e Processamento em Memória Volátil no Backend</h3>
+            <p>Quando o usuário submete uma URL para verificação online:</p>
             <ul>
-                <li>A URL é enviada criptografada via HTTPS para o servidor central de checagem.</li>
-                <li>O backend processa a consulta <strong>exclusivamente em memória volátil</strong> para consultar o Google Safe Browsing e o URLhaus.</li>
+                <li>A URL é enviada criptografada via HTTPS para o servidor central de checagem no Cloudflare Workers.</li>
+                <li>O backend processa a consulta <strong>exclusivamente em memória volátil</strong> para consultar o Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish.</li>
                 <li><strong>Zero Retenção Permanente:</strong> O backend não possui banco de dados e não armazena histórico permanente das URLs consultadas ou logs associados ao IP do usuário.</li>
             </ul>
 
-            <h3>5. Processamento Local e Offline de Arquivos APK</h3>
-            <p>Ao selecionar um arquivo instalador APK para análise no Android, o processamento ocorre de forma inteiramente local e offline no seu dispositivo. Nenhuma cópia ou trecho do arquivo APK é enviado para o nosso backend ou para servidores de terceiros nesta versão. A checagem online em tempo real para APKs poderá ser introduzida em atualizações futuras mediante prévia alteração e notificação nesta política.</p>
+            <h3>5. Processamento 100% Local e Offline de Arquivos APK</h3>
+            <ul>
+                <li>Ao selecionar um arquivo instalador APK para análise no Android, o processamento ocorre de forma <strong>100% local e offline no dispositivo do usuário</strong> (até 250 MB / 262.144.000 bytes).</li>
+                <li>Nenhum trecho ou cópia do binário APK é enviado para o nosso backend ou para servidores de terceiros.</li>
+                <li>Nesta fase, não há reputação online de APK em tempo real ativa.</li>
+            </ul>
 
-            <h3>6. Alterações nesta Política</h3>
+            <h3>6. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
+            <p>O recurso de compartilhamento da interface (botão <code>"Compartilhar"</code>) envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto). <strong>Nenhum arquivo binário APK é anexado ou enviado pelo aplicativo</strong>, ficando a entrega efetiva sujeita às regras e políticas do aplicativo de destino escolhido pelo usuário.</p>
+
+            <h3>7. Alterações nesta Política</h3>
             <p>Reservamo-nos o direito de atualizar estes termos e políticas para refletir melhorias técnicas ou requisitos legais. Recomendamos a consulta periódica a esta página.</p>
+        </section>
+
+        <!-- O QUE O APP VERIFICA -->
+        <section id="verifica" class="card">
+            <h2>🔎 O que o aplicativo verifica?</h2>
+            <p><span class="badge">Detalhamento Técnico</span></p>
+
+            <h3>1. Sites, Links e Endereços Web</h3>
+            <ul>
+                <li><strong>Sinais de Imitação e Phishing:</strong> Mapeia indícios visuais e estruturais de imitação de instituições financeiras, lojas virtuais e órgãos públicos oficiais (como Gov.br, Receita Federal, Caixa Tem, Banco do Brasil, Itaú, Bradesco, Santander, Nubank, Correios e Detran).</li>
+                <li><strong>Truques no Endereço:</strong> Detecta uso de caracteres disfarçados (homógrafos / Punycode <code>xn--</code>), uso do caractere <code>@</code> na autoridade da URL, marca oficial em subdomínios externos (<em>brand stuffing</em>), falso <code>www</code>, excesso de hífens/subdomínios e <em>typosquatting</em> (erros propositais de digitação).</li>
+                <li><strong>Redirecionamentos e Downloads Diretos:</strong> Identifica encurtadores de links, portas não padrão, dupla codificação (<code>%25</code>), parâmetros de redirecionamento aberto (<em>open redirect</em>) e gatilhos de download direto de executáveis (<code>.apk</code>, <code>.exe</code>, <code>.msi</code>).</li>
+                <li><strong>Conexões e Certificados SSL/TLS:</strong> Valida a presença de certificado SSL/TLS ativo e rastreia cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
+                <li><strong>Análise Local + Consulta Remota Leve:</strong> Combina heurística estática local com checagens remotas leves a bases públicas de inteligência (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura, com timeout estrito de 3 segundos e <strong>fallback offline local imediato</strong> em caso de falha de conexão, sem rede ou lentidão.</li>
+            </ul>
+
+            <h3>2. Aplicativos e Arquivos Instaladores (APK)</h3>
+            <ul>
+                <li><strong>Inspeção 100% Local e Offline no Aparelho:</strong> Toda a verificação de arquivos APK ocorre inteiramente dentro do próprio dispositivo Android do usuário. <strong>O arquivo binário APK NUNCA é enviado para a internet</strong>, não é copiado para servidores externos e o aplicativo não instala nem executa o pacote analisado.</li>
+                <li><strong>Sem Reputação Online de APK em Tempo Real:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é 100% estático e local no dispositivo.</li>
+                <li><strong>Trava de Segurança Pré-Leitura (Até 250 MB / 262.144.000 bytes):</strong> Interrompe a leitura de arquivos APK superiores a 250 MB antes de qualquer abertura de fluxo de dados para prevenir estouro de memória RAM (<em>Out Of Memory - OOM</em>).</li>
+                <li><strong>Identidade e Hash SHA-256:</strong> Extrai o nome do pacote e gera a assinatura digital única de Hash SHA-256 do arquivo.</li>
+                <li><strong>Certificados X.509 e Esquemas de Assinatura:</strong> Identifica certificados de teste/depuração (<em>Android Debug / AOSP Test Keys</em>), chaves fracas (&lt; 2048 bits), validades anômalas e esquemas legados (v1 sem v2/v3). Proíbe Alerta Verde para pacotes modificados (MODs).</li>
+                <li><strong>Integridade ZIP, Magic Bytes e Agrupamento de Repetições:</strong> Detecta ataques <em>Zip Slip</em> (<code>../</code>), <em>Zip Bomb</em> e exibe resumo consolidado de entradas duplicadas. Inspeciona os primeiros bytes (<em>magic bytes</em> <code>PK</code>, <code>DEX</code>, <code>ELF</code>, <code>#!</code>) de arquivos mascarados sob extensões de mídia. Agrupa repetições de bibliotecas nativas (<code>.so</code>), scripts e shaders (<code>.sh</code>) e URLs/IPs embutidos.</li>
+                <li><strong>Combinações Tóxicas de Permissões:</strong> Monitora 11 cruzamentos de alto risco no manifesto (Acessibilidade + Internet, Leitura de Notificações/2FA + Internet, Sobreposição de Tela + Busca de Apps Bancários, SMS + Internet e Administrador do Dispositivo + Boot).</li>
+            </ul>
         </section>
 
         <!-- CONTATO E SUPORTE OFICIAL -->
@@ -275,7 +324,7 @@
             <p>Para dúvidas, sugestões, esclarecimentos sobre a política de privacidade ou suporte técnico referente ao aplicativo, entre em contato diretamente com o responsável técnico através do canal oficial abaixo:</p>
 
             <div class="contact-box">
-                <p><strong>Responsável pelo Aplicativo:</strong> Jeovane Guimarães Araujo</p>
+                <p><strong>Responsável pelo Aplicativo:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
                 <p><strong>E-mail Oficial de Contato / Suporte / Privacidade:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>
             </div>
         </section>
@@ -283,7 +332,7 @@
     </main>
 
     <footer>
-        <p>&copy; 2026 Esse APP ou Site é seguro?. Desenvolvido por Jeovane Guimarães Araujo.</p>
+        <p>&copy; 2026 Esse APP ou Site é seguro?. Desenvolvido por Jeovane Guimarães Araujo (JG Araújo).</p>
         <p>E-mail oficial: esseappousiteseguro@gmail.com</p>
     </footer>
 

@@ -8,7 +8,7 @@ O projeto opera integrado a um **servidor central dedicado hospedado no Cloudfla
 
 ## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)
 
-O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos:
+O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **Março de 2026**):
 
 ### 📜 1. Cumprimento Rígido das Políticas da Google Play Store
 - **Política de Dados do Usuário da Google Play**: O aplicativo cumpre integralmente todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.
@@ -72,22 +72,23 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 - **Vereditos Claros para Leigos**:
   - Destaque imediato no topo da tela com classificação tricolor (**ALERTA VERDE**, **ALERTA AMARELO**, **ALERTA VERMELHO**) e resumo explicativo em linguagem simples.
 - **Painel de Especialistas Recolhido (`View.GONE`)**:
-  - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, evitando poluição visual.
+  - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, preservando o estado de expansão/recolhimento na mesma análise quando os resultados remotos chegam.
 - **Modal de Aviso Responsivo (`dialog_notice.xml`)**:
   - Estruturado em `LinearLayout` vertical com `ScrollView` flexível (`0dp` / `weight=1`) e botão **"Entendi" fixo na parte inferior**, garantindo leitura perfeita de comunicados do sistema em qualquer tamanho de tela.
 
 ---
 
 ### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Políticas da Loja
-- **Termos de Serviço & Privacidade Transparentes (`TermsDialog.java` & `docs/legal/index.html`)**:
+- **Termos de Serviço & Privacidade Sincronizados (Março de 2026)**:
   - Esclarece formalmente o caráter **preventivo, informativo e heurístico** do aplicativo.
   - Divulga a possibilidade de **falsos positivos e falsos negativos** e informa que o aplicativo **não substitui antivírus completo, proteções nativas do sistema operacional, perícia técnica ou os canais oficiais**.
-  - Confirma o processamento local de APKs até 250 MB e a ausência de cadastro, coleta de dados pessoais ou retenção de histórico.
+  - Confirma o processamento local de APKs até 250 MB, sem envio de binário, sem reputação online para APK nesta fase, e com o recurso "Compartilhar" enviando apenas o resumo legível em texto sem anexar arquivo APK.
+  - Disponível na aplicação (`TermsDialog.java` & `WhatAppVerifiesDialog.java`), na página legal oficial (`docs/legal/index.html`) e no pacote estático/Worker (`static-worker-termos/`, `worker.js`, `worker/index.js`).
 
 ---
 
 ### 🧪 6. Suíte de Testes Unitários de Borda e Validação
-- **83 Testes Unitários Aprovados (`83 passed, 0 failed`)**:
+- **84 Testes Unitários Aprovados (`84 passed, 0 failed`)**:
   - Cobertura completa de casos extremos: travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting e preservação de `View.GONE`.
 
 ---
@@ -120,6 +121,6 @@ Para compilar o APK de depuração (*Debug APK*):
 ---
 
 ## 📩 Contato Oficial & Suporte
-- **Responsável Técnico**: Jeovane Guimarães Araujo
+- **Responsável Técnico**: Jeovane Guimarães Araujo (JG Araújo)
 - **E-mail Oficial**: `esseappousiteseguro@gmail.com`
-- **Página Legal (Cloudflare Pages)**: `docs/legal/index.html`
+- **Página Legal (Cloudflare Pages / GitHub Pages)**: `docs/legal/index.html`

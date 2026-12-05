@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de Privacidade - Esse App ou Site é Seguro</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+
+    <header>
+        <h1>Esse App ou Site é Seguro</h1>
+        <p>Análise Técnica Anti-Golpe &amp; Verificação Preventiva de Apps e Sites</p>
+        <nav>
+            <a href="index.html">Visão Geral</a>
+            <a href="o-que-o-app-verifica.html">O que o app verifica?</a>
+            <a href="termos.html">Termos de Serviço</a>
+            <a href="privacidade.html" class="active">Política de Privacidade</a>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <section class="card">
+            <h2>🔒 Política de Privacidade &amp; Proteção de Dados</h2>
+            <div class="date-badge">Última atualização: Março de 2026</div>
+
+            <p>A privacidade do usuário é um pilar fundamental do aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>). Nossa arquitetura foi desenvolvida segundo os princípios de <em>Privacy by Design</em> (Privacidade desde a Concepção) e minimização estrita de dados.</p>
+
+            <h3>1. Conformidade Rígida com Legislações e Políticas de Plataforma</h3>
+            <ul>
+                <li><strong>Google Play Store (Política de Dados do Usuário):</strong> Cumprimento integral de todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.</li>
+                <li><strong>LGPD (Lei nº 13.709/2018) e GDPR:</strong> Total conformidade com as diretrizes legais brasileiras e internacionais de proteção de dados pessoais.</li>
+            </ul>
+
+            <h3>2. Ausência Total de Cadastro e Criação de Conta</h3>
+            <p>O aplicativo <strong>não exige nem solicita qualquer tipo de cadastro, login, formulário ou criação de conta</strong>. Nenhuma informação pessoal (como nome, CPF, telefone ou e-mail) é solicitada para utilizar as funcionalidades de verificação.</p>
+
+            <h3>3. Não Coleta de Dados Pessoais e Auditabilidade do Código</h3>
+            <ul>
+                <li><strong>Zero Coleta de Dados Pessoais:</strong> Não há nenhuma coleta, armazenamento, processamento ou transmissão de dados pessoais de identificação.</li>
+                <li><strong>Zero Coleta de Identificadores do Dispositivo:</strong> Não coletamos e não lemos endereço MAC, ID de publicidade (GAID), IMEI, número de série ou localização por GPS.</li>
+                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP.</li>
+                <li><strong>Auditabilidade Aberta no Código-Fonte:</strong> A ausência total de mecanismos de coleta pode ser confirmada diretamente no código-fonte do projeto, no qual é possível verificar a inexistência de rastreadores (<em>trackers</em>), redes de anúncios (<em>ad networks</em>) ou bibliotecas de telemetria.</li>
+            </ul>
+
+            <h3>4. Tratamento de URLs e Processamento em Memória Volátil no Backend</h3>
+            <p>Quando o usuário submete uma URL para verificação online:</p>
+            <ul>
+                <li>A URL é transmitida criptografada via HTTPS para o servidor central de checagem intermediário no Cloudflare Workers.</li>
+                <li>O backend processa a consulta <strong>exclusivamente em memória volátil</strong> para verificar bases públicas de inteligência (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish).</li>
+                <li><strong>Zero Retenção Permanente:</strong> O backend não possui banco de dados e não armazena histórico permanente das URLs consultadas ou logs associados ao IP do usuário.</li>
+            </ul>
+
+            <h3>5. Processamento 100% Local e Offline de Arquivos APK</h3>
+            <ul>
+                <li>Ao selecionar um arquivo instalador APK para análise no Android, o processamento ocorre de forma <strong>100% local e offline no dispositivo do usuário</strong> (até 250 MB / 262.144.000 bytes).</li>
+                <li>Nenhum trecho ou cópia do binário APK é enviado para o nosso backend ou para servidores de terceiros.</li>
+                <li>Nesta fase, não há reputação online de APK em tempo real ativa.</li>
+            </ul>
+
+            <h3>6. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
+            <p>O recurso de compartilhamento da interface (botão <code>"Compartilhar"</code>) envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto). <strong>Nenhum arquivo binário APK é anexado ou enviado pelo aplicativo</strong>, ficando a entrega efetiva sujeita às regras e políticas do aplicativo de destino escolhido pelo usuário.</p>
+
+            <h3>7. Contato Oficial &amp; Encarregado de Proteção de Dados</h3>
+            <div class="contact-box">
+                <p><strong>Responsável Técnico / Desenvolvedor:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
+                <p><strong>E-mail Oficial de Privacidade &amp; Suporte:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Esse App ou Site é Seguro. Desenvolvido por Jeovane Guimarães Araujo (JG Araújo).</p>
+        <p>E-mail oficial: esseappousiteseguro@gmail.com</p>
+    </footer>
+
+</body>
+</html>
