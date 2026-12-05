@@ -24,19 +24,23 @@
 
         <section class="card">
             <h2>🛡️ Portal de Transparência e Documentação Oficial</h2>
-            <div class="date-badge">Última atualização: Março de 2026</div>
+            <div class="date-badge">Última atualização: 4 de dezembro de 2026</div>
 
-            <p>Bem-vindo ao portal oficial de transparência do aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>). Este ambiente disponibiliza a documentação jurídica e técnica atualizada do sistema, abrangendo o seu funcionamento, limites operacionais e políticas de proteção de dados.</p>
+            <p>Bem-vindo ao portal oficial de transparência e apoio técnico do aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>). Este espaço apresenta informações claras, simples e acessíveis para todos os usuários, incluindo idosos e pessoas leigas em tecnologia, além dos detalhes técnicos completos sobre como nossa verificação preventiva funciona.</p>
+
+            <div class="alert-box">
+                <strong>💡 Orientação Prática para o Dia a Dia:</strong>
+                <p>O aplicativo atua como um auxiliar preventivo para alertar sobre endereços de sites suspeitos e arquivos de aplicativos no seu celular. Os vereditos são divididos em três alertas coloridos (🟢 Parece seguro agora, 🟡 Atenção e cuidado, 🔴 Perigo de golpe). Nenhuma verificação automática oferece garantia 100% infalível, por isso orientamos sempre conferir os canais oficiais do seu banco ou instituição antes de informar dados pessoais ou senhas.</p>
+            </div>
 
             <h3>📌 Resumo da Arquitetura &amp; Princípios Operacionais</h3>
             <ul>
-                <li><strong>Processamento Local-First em Arquivos APK:</strong> A verificação de arquivos instaladores (APK) é executada <strong>100% de forma local e offline no próprio dispositivo Android do usuário (até 250 MB / 262.144.000 bytes)</strong>. O arquivo binário APK NUNCA é enviado, transmitido ou carregado na internet ou para servidores externos.</li>
-                <li><strong>Ausência de Reputação Online de APK:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é estritamente estático e local no dispositivo.</li>
-                <li><strong>Checagem Leve de URLs &amp; Resiliência de Conexão:</strong> A análise de sites e links combina regras heurísticas locais no aparelho com consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish). Em caso de ausência de sinal, falha de rede ou timeout estrito de 3 segundos, o aplicativo executa <strong>fallback offline local imediato</strong>.</li>
-                <li><strong>Recursos da Interface e Rótulos Atualizados:</strong> O aplicativo dispõe dos botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão e mantendo o estado de expansão na mesma análise ao receber a resposta remota), <code>"Limpar resultado"</code> (para nova verificação) e <code>"Compartilhar"</code>.</li>
-                <li><strong>Compartilhamento Consciente:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas um resumo textual do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita ao aplicativo de destino selecionado pelo usuário.</li>
-                <li><strong>Agrupamento de Repetições:</strong> Organização técnica eficiente que agrupa repetições de bibliotecas nativas (<code>.so</code>), scripts e shaders (<code>.sh</code>) e URLs/IPs encontrados no pacote.</li>
-                <li><strong>Modal de Notificação Responsivo:</strong> Janela de avisos do sistema (<code>dialog_notice.xml</code>) com estrutura vertical de rolagem (<code>ScrollView</code>) e botão "Entendi" fixo na parte inferior.</li>
+                <li><strong>Inspeção 100% Local e Offline de Arquivos APK (Até 250 MB):</strong> A verificação de arquivos instaladores (APK) ocorre inteiramente dentro do próprio celular Android do usuário (até 250 MB / 262.144.000 bytes). <strong>O arquivo APK NUNCA é enviado para a internet ou para servidores externos.</strong></li>
+                <li><strong>Ausência de Reputação Online de APK em Tempo Real:</strong> Nesta fase, a análise de aplicativos é 100% local e estática no dispositivo. Não há consulta externa em tempo real para arquivos APK.</li>
+                <li><strong>Checagem Leve de URLs via Cloudflare Workers:</strong> A análise de links combina regras heurísticas locais no aparelho com consultas remotas leves a bases de inteligência pública (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish). Com timeout estrito de 3000 ms (3 segundos), se houver falha de sinal ou lentidão, o aplicativo executa <strong>fallback offline local imediato</strong>.</li>
+                <li><strong>Controle de Concorrência por requestId:</strong> A interface gerencia e isola cada verificação por um identificador único de requisição (<code>requestId</code>), garantindo que análises anteriores descartadas não sobrescrevam o resultado atual.</li>
+                <li><strong>Preservação do Painel Técnico Expandido:</strong> Os detalhes técnicos permanecem recolhidos por padrão (<code>View.GONE</code>), mas caso o usuário os expanda durante uma análise em andamento, o painel permanece aberto enquanto as fontes online chegam para a mesma verificação.</li>
+                <li><strong>Compartilhamento Seguro em Texto:</strong> O recurso de compartilhamento (via <code>ClipboardManager</code> ou <code>Intent.ACTION_SEND</code>) envia <strong>apenas o resumo em texto legível</strong> do diagnóstico para o aplicativo de mensagens escolhido pelo usuário (como WhatsApp), <strong>sem anexar ou enviar o arquivo APK</strong>.</li>
             </ul>
         </section>
 
@@ -45,9 +49,9 @@
             <p>Acesse o detalhamento completo de cada seção correspondente:</p>
 
             <ul>
-                <li><strong><a href="o-que-o-app-verifica.html" style="color: var(--accent-blue);">O que o app verifica?</a></strong> — Detalhamento técnico da análise de URLs, verificação de certificados SSL/TLS, redirecionamentos 301/302, limites pré-leitura de 250 MB para APK, integridade ZIP, repetições agrupadas e 11 combinações tóxicas de permissões.</li>
-                <li><strong><a href="termos.html" style="color: var(--accent-blue);">Termos de Serviço</a></strong> — Caráter estático, preventivo e heurístico do aplicativo, isenção de garantia absoluta, não substituição de antivírus completo em tempo real, sandbox dinâmico ou análise pericial forense, proibições de envio de binários e canais oficiais de confirmação.</li>
-                <li><strong><a href="privacidade.html" style="color: var(--accent-blue);">Política de Privacidade (LGPD &amp; GDPR)</a></strong> — Princípios de <em>Privacy by Design</em>, ausência de cadastro, zero coleta de dados pessoais ou identificadores do dispositivo (IMEI, GAID, MAC, GPS) e processamento em memória volátil no servidor intermediário.</li>
+                <li><strong><a href="o-que-o-app-verifica.html" style="color: var(--accent-blue);">O que o app verifica?</a></strong> — Detalhamento técnico da análise de URLs, certificados SSL/TLS, redirecionamentos 301/302, limite pré-leitura de 250 MB para APKs, integridade ZIP, magic bytes e combinações tóxicas de permissões.</li>
+                <li><strong><a href="termos.html" style="color: var(--accent-blue);">Termos de Serviço</a></strong> — Caráter preventivo, informativo e heurístico, isenção de garantia absoluta, não substituição de antivírus completo ou perícia, proibições de envio de binários e canais oficiais de confirmação.</li>
+                <li><strong><a href="privacidade.html" style="color: var(--accent-blue);">Política de Privacidade (LGPD &amp; GDPR)</a></strong> — Princípios de <em>Privacy by Design</em>, ausência de cadastro, zero coleta de dados pessoais ou identificadores do celular (IMEI, GAID, MAC, GPS) e processamento em memória volátil no Cloudflare Workers.</li>
             </ul>
         </section>
 

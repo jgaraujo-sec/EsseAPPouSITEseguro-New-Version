@@ -8,7 +8,7 @@ O projeto opera integrado a um **servidor central dedicado hospedado no Cloudfla
 
 ## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)
 
-O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **Março de 2026**):
+O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **4 de dezembro de 2026**):
 
 ### 📜 1. Cumprimento Rígido das Políticas da Google Play Store
 - **Política de Dados do Usuário da Google Play**: O aplicativo cumpre integralmente todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.
@@ -62,7 +62,7 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 - **Análise de Ofuscação e Gatilhos de Download**:
   - Detecção de dupla codificação URL (`%25`), portas atípicas (não padrão 80/443), parâmetros de redirecionamento aberto (*Open Redirect*), tokens Base64 extensos e gatilhos de download direto de executáveis (`.apk`, `.exe`, `.msi`).
 - **Rastreamento de Redirecionamentos HTTP/HTTPS**:
-  - Acompanhamento controlado de cadeias de redirecionamento (saltos 301/302/307/308 via cabeçalho `Location`) até o limite de 5 saltos com timeout estrito de 3 segundos, identificando trocas de domínio, redirecionamentos para IP literal ou downgrade para HTTP inseguro.
+  - Acompanhamento controlado de cadeias de redirecionamento (saltos 301/302/307/308 via cabeçalho `Location`) até o limite de 5 saltos com timeout estrito de 3 segundos (3000 ms), identificando trocas de domínio, redirecionamentos para IP literal ou downgrade para HTTP inseguro.
 - **Cautela Heurística Anti-Falso Positivo**:
   - Lista de permissões (*whitelist*) de termos benignos comuns (`BENIGN_WHITELIST`) e isenção de domínios oficiais (*.gov.br, caixa.gov.br, correios.com.br, etc.*), evitando alertas desproporcionais em buscas ou sites legítimos.
 
@@ -79,11 +79,11 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 ---
 
 ### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Políticas da Loja
-- **Termos de Serviço & Privacidade Sincronizados (Março de 2026)**:
+- **Termos de Serviço & Privacidade Sincronizados (4 de dezembro de 2026)**:
   - Esclarece formalmente o caráter **preventivo, informativo e heurístico** do aplicativo.
   - Divulga a possibilidade de **falsos positivos e falsos negativos** e informa que o aplicativo **não substitui antivírus completo, proteções nativas do sistema operacional, perícia técnica ou os canais oficiais**.
   - Confirma o processamento local de APKs até 250 MB, sem envio de binário, sem reputação online para APK nesta fase, e com o recurso "Compartilhar" enviando apenas o resumo legível em texto sem anexar arquivo APK.
-  - Disponível na aplicação (`TermsDialog.java` & `WhatAppVerifiesDialog.java`), na página legal oficial (`docs/legal/index.html`) e no pacote estático/Worker (`static-worker-termos/`, `worker.js`, `worker/index.js`).
+  - Disponível na aplicação (`TermsDialog.java` & `WhatAppVerifiesDialog.java`), na página legal oficial (`docs/legal/index.html`) e no pacote estático do Worker (`static-worker-termos/`, `worker.js`, `worker/index.js`).
 
 ---
 

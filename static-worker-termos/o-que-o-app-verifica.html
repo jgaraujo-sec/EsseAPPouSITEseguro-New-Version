@@ -24,9 +24,9 @@
 
         <section class="card">
             <h2>🔎 O que o aplicativo verifica?</h2>
-            <div class="date-badge">Última atualização: Março de 2026</div>
+            <div class="date-badge">Última atualização: 4 de dezembro de 2026</div>
 
-            <p>Conheça a abrangência técnica, os controles da interface e os limites operacionais das verificações efetuadas pelo aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>):</p>
+            <p>Conheça a abrangência técnica, a linguagem acessível para o usuário leigo ou idoso e os limites operacionais das verificações efetuadas pelo aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>):</p>
 
             <h3>1. Sites, Links e Endereços Web</h3>
             <ul>
@@ -34,7 +34,7 @@
                 <li><strong>Truques no Endereço:</strong> Detecta uso de caracteres disfarçados (homógrafos / Punycode <code>xn--</code>), uso do caractere <code>@</code> na autoridade da URL, marca oficial em subdomínios externos (<em>brand stuffing</em>), falso <code>www</code>, excesso de hífens/subdomínios e <em>typosquatting</em> (erros propositais de digitação).</li>
                 <li><strong>Redirecionamentos e Downloads Diretos:</strong> Identifica encurtadores de links, portas não padrão, dupla codificação (<code>%25</code>), parâmetros de redirecionamento aberto (<em>open redirect</em>) e gatilhos de download direto de executáveis (<code>.apk</code>, <code>.exe</code>, <code>.msi</code>).</li>
                 <li><strong>Conexões e Certificados SSL/TLS:</strong> Valida a presença de certificado SSL/TLS ativo e rastreia cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
-                <li><strong>Análise Local + Consulta Remota Leve:</strong> Combina heurística estática local com checagens remotas leves a bases públicas de inteligência (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura, com timeout estrito de 3 segundos e <strong>fallback offline local imediato</strong> em caso de falha de conexão, sem rede ou lentidão.</li>
+                <li><strong>Análise Local + Consulta Remota Leve via Cloudflare Workers:</strong> Combina heurística estática local com checagens remotas leves a bases públicas de inteligência (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura, com timeout estrito de 3000 ms (3 segundos) e <strong>fallback offline local imediato</strong> em caso de falha de conexão, sem rede ou lentidão.</li>
             </ul>
 
             <h3>2. Aplicativos e Arquivos Instaladores (APK)</h3>
@@ -48,19 +48,17 @@
                 <li><strong>Combinações Tóxicas de Permissões:</strong> Monitora 11 cruzamentos de alto risco no manifesto (Acessibilidade + Internet, Leitura de Notificações/2FA + Internet, Sobreposição de Tela + Busca de Apps Bancários, SMS + Internet e Administrador do Dispositivo + Boot).</li>
             </ul>
 
-            <h3>3. Controles do Resultado e Interface</h3>
+            <h3>3. Controles da Interface, requestId e Compartilhamento</h3>
             <ul>
-                <li><strong>Rótulos Atualizados:</strong> O aplicativo dispõe dos botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code>, <code>"Limpar resultado"</code> e <code>"Compartilhar"</code>.</li>
-                <li><strong>Manutenção do Estado de Expansão:</strong> Quando a resposta remota chega do servidor, a seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise.</li>
-                <li><strong>Botão Compartilhar:</strong> Envia <strong>apenas o resumo textual do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita ao aplicativo de destino selecionado pelo usuário.</li>
-                <li><strong>Janela de Notificação com Rolagem:</strong> Modal de avisos do sistema (<code>dialog_notice.xml</code>) com estrutura vertical de rolagem (<code>ScrollView</code>) e botão "Entendi" fixo na parte inferior.</li>
+                <li><strong>Gerenciamento de Estado por requestId:</strong> Isola o resultado e as respostas online de cada verificação, evitando misturar dados de análises anteriores descartadas.</li>
+                <li><strong>Preservação da Seção Técnica:</strong> O painel de detalhes técnicos (botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code>) inicia fechado por padrão (<code>View.GONE</code>), mas preserva o estado expandido caso o usuário o abra durante a consulta online da mesma verificação.</li>
+                <li><strong>Botão Compartilhar em Texto:</strong> O recurso de compartilhamento (via <code>ClipboardManager</code> ou <code>Intent.ACTION_SEND</code>) envia <strong>apenas o resumo em texto legível</strong> do diagnóstico para o aplicativo de mensagens escolhido pelo usuário (como WhatsApp), <strong>sem anexar ou enviar o arquivo APK</strong>.</li>
             </ul>
 
-            <h3>4. Apoio Preventivo, Falsos Positivos e Limites da Análise</h3>
+            <h3>4. Apoio Preventivo e Orientações para Leigos e Idosos</h3>
             <ul>
-                <li><strong>Ferramenta de Apoio Preventivo e Heurístico:</strong> O aplicativo atua como um auxiliar preventivo de análise estática e heurística.</li>
-                <li><strong>Falsos Positivos e Falsos Negativos:</strong> Por utilizar regras estatísticas, pode emitir alertas amarelados em itens legítimos (falsos positivos) ou não detectar ameaças inéditas ou ataques de dia zero (falsos negativos).</li>
-                <li><strong>Limites de Garantia:</strong> O aplicativo não garante segurança absoluta, não substitui antivírus completo com verificação em tempo real, ambientes de execução isolada (sandbox dinâmico), análise pericial forense, proteções nativas do sistema operacional Android ou confirmação nos canais oficiais das instituições (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).</li>
+                <li><strong>Vereditos Tricolores e Dicas Práticas:</strong> Apresenta diagnósticos simplificados (🟢 Parece seguro agora, 🟡 Atenção e cuidado, 🔴 Perigo de golpe) acompanhados de orientações claras do que fazer em linguagem acessível.</li>
+                <li><strong>Falsos Positivos, Falsos Negativos e Limites de Garantia:</strong> Por utilizar análises heurísticas e regras estatísticas, o aplicativo atua como ferramenta preventiva de apoio. Nenhuma verificação automática garante infalibilidade absoluta ou substitui a confirmação nos canais oficiais de atendimento das instituições (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).</li>
             </ul>
 
             <div class="contact-box">
