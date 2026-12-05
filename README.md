@@ -24,14 +24,11 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 
 ---
 
-## 🚀 Evolução e Melhorias em Relação às Versões Anteriores
+## 🚀 Evolução, Recursos e Decisões Técnicas de Arquitetura
 
 ### 🌐 1. Integração com Servidor Dedicado e APIs Oficiais de Inteligência
 - **Backend Intermediário Seguro (Cloudflare Workers)**: Atua como uma camada segura e de alto desempenho que intermedia as consultas online do aplicativo sem expor chaves públicas no cliente nem registrar dados de navegação do usuário.
-- **APIs Oficiais e Confiáveis Integradas**:
-  - **Google Safe Browsing v4 API**: Checagem oficial do Google contra phishing, engenharia social e distribuição de malwares.
-  - **abuse.ch URLhaus API**: Base global de inteligência em tempo real para identificação de sites distribuidores de malwares e payloads maliciosos.
-  - **PhishTank & OpenPhish Feeds**: Verificação complementar de feeds ativos contra golpes e fraudes online.
+- **Decisão Técnica de APIs Mantidas**: Integração consolidada com **Google Safe Browsing v4 API**, **abuse.ch URLhaus API**, **PhishTank** e **OpenPhish**. Mantido o timeout estrito de **3000 ms (3 segundos)** com **fallback local/offline imediato**, sem adicionar APIs externas de nicho nesta fase.
 - **Melhorias de Resiliência e Trata de Estados**:
   - Distinção clara entre status de conexão (`CONSULTED_SAFE`, `CONSULTED_THREAT`, `SERVER_NOT_CONFIGURED`, `NO_NETWORK`, `KEY_REQUIRED`, `NOT_APPLICABLE`).
   - Tratamento de avisos remotos do sistema via objeto `notice` (`NoticeInfo`), permitindo ao servidor transmitir comunicados importantes ao usuário com opção de descarte salvo localmente (`SharedPreferences`).
@@ -56,19 +53,7 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 
 ---
 
-### 🌐 3. Análise Heurística Expandida de Sites, URLs e Links
-- **Proteção contra Golpes Visuais e Homógrafos**:
-  - Identificação de **Punycode** (`xn--`), uso de `@` na autoridade da URL, **Typosquatting** (calculado via Distância Levenshtein + substituição visual l33t), **Brand Stuffing** em subdomínios e falso `www`.
-- **Análise de Ofuscação e Gatilhos de Download**:
-  - Detecção de dupla codificação URL (`%25`), portas atípicas (não padrão 80/443), parâmetros de redirecionamento aberto (*Open Redirect*), tokens Base64 extensos e gatilhos de download direto de executáveis (`.apk`, `.exe`, `.msi`).
-- **Rastreamento de Redirecionamentos HTTP/HTTPS**:
-  - Acompanhamento controlado de cadeias de redirecionamento (saltos 301/302/307/308 via cabeçalho `Location`) até o limite de 5 saltos com timeout estrito de 3 segundos (3000 ms), identificando trocas de domínio, redirecionamentos para IP literal ou downgrade para HTTP inseguro.
-- **Cautela Heurística Anti-Falso Positivo**:
-  - Lista de permissões (*whitelist*) de termos benignos comuns (`BENIGN_WHITELIST`) e isenção de domínios oficiais (*.gov.br, caixa.gov.br, correios.com.br, etc.*), evitando alertas desproporcionais em buscas ou sites legítimos.
-
----
-
-### 🎨 4. Interface Otimizada e Acessível (Público Leigo e Idosos)
+### 🎨 3. Interface Otimizada e Acessível (Público Leigo e Idosos)
 - **Vereditos Claros e Acessíveis**:
   - Destaque no topo da tela com classificação tricolor (**🔴 ALERTA VERMELHO**, **🟡 ALERTA AMARELO**, **🟢 ALERTA VERDE**) acompanhados de orientações práticas do que o usuário deve fazer e nota de cautela preventiva (sem promessa de escudo infalível).
 - **Painel de Especialistas Recolhido (`View.GONE`) e Preservado**:
@@ -78,16 +63,16 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 
 ---
 
-### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Políticas da Loja
+### 📜 4. Alinhamento aos Termos de Serviço, Privacidade e Arquivos Estáticos do Worker
 - **Termos de Serviço & Privacidade Sincronizados (4 de dezembro de 2026)**:
   - Esclarece formalmente o caráter **preventivo, informativo e heurístico** do aplicativo.
   - Divulga a possibilidade de **falsos positivos e falsos negativos** e informa que o aplicativo **não substitui antivírus completo, proteções nativas do sistema operacional, perícia técnica ou os canais oficiais**.
   - Confirma o processamento local de APKs até 250 MB, sem envio de binário, sem reputação online para APK nesta fase, e com o recurso "Compartilhar" enviando apenas o resumo legível em texto sem anexar arquivo APK.
-  - Disponível na aplicação (`TermsDialog.java` & `WhatAppVerifiesDialog.java`), na página legal oficial (`docs/legal/index.html`) e no pacote estático do Worker (`static-worker-termos/`, `worker.js`, `worker/index.js`).
+  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` para upload no Worker `esseappsiteeseguro-termos` no Cloudflare, atualizando apenas a data (4 de dezembro de 2026) e omitindo data de publicação.
 
 ---
 
-### 🧪 6. Suíte de Testes Unitários de Borda e Validação
+### 🧪 5. Suíte de Testes Unitários de Borda e Validação
 - **84 Testes Unitários Aprovados (`84 passed, 0 failed`)**:
   - Cobertura completa de casos extremos: travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting e preservação de `View.GONE`.
 
@@ -103,6 +88,17 @@ O projeto adota rígidos padrões de arquitetura de segurança e minimização d
   - O aplicativo não solicita permissões de localização GPS, contatos, câmera ou telefone.
   - Não armazena nem envia identificadores únicos do dispositivo (IMEI, GAID, MAC).
   - O servidor central no Cloudflare Workers opera em memória volátil durante o atendimento da requisição, **sem banco de dados e sem salvar logs de IP**.
+
+---
+
+## 📌 Pendências Ativas (Validações Práticas Finais)
+
+1. **Testes em Aparelhos Físicos**:
+   - Validação de URIs `content://` via Storage Access Framework em diferentes navegadores/gerenciadores de arquivos.
+   - Validação visual da resposta de fallback em redes com alta latência/offline.
+   - Validação do consumo de RAM em APKs pesados (~200 MB a 249 MB) em dispositivos com 2 GB / 3 GB de RAM.
+2. **Upload dos Arquivos Estáticos do Worker**:
+   - Envio dos arquivos da pasta `static-worker-termos/` no painel do Cloudflare Workers para o serviço `esseappsiteeseguro-termos`.
 
 ---
 

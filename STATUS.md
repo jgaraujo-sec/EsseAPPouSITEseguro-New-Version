@@ -6,52 +6,52 @@
 
 ---
 
-## 📋 Sumário Executivo
+## 📋 1. Estado Atual do Projeto
 
-O **Esse APP ou SITE é seguro?** é uma aplicação Android nativa desenvolvida em Java / JVM 21 (`minSdk 24`, `targetSdk 36`) focada em cibersegurança e proteção do usuário contra fraudes, golpes, phishings, engenharia social, malwares e aplicativos modificados (MODs).
+1. **Auditoria Técnica e de Segurança Defensiva Concluída**:
+   - Auditoria completa em modo somente leitura finalizada sem achados críticos.
+   - **84/84 testes unitários automatizados aprovados (`84 passed, 0 failed`)**.
+   - Zero falhas críticas de segurança, zero vazamentos de dados sensíveis e zero erros bloqueantes de execução.
+   - Confirmada a conformidade estrita com as políticas da Google Play Store (User Data Policy), LGPD (Lei nº 13.709/2018) e GDPR.
 
-Esta atualização consolida a **atualização dos arquivos estáticos (HTML/CSS/JS) referentes aos termos e políticas do Worker `esseappsiteeseguro-termos`** na pasta `static-worker-termos/`, alinhando a linguagem acessível para leigos e idosos, orientações práticas de cautela sem promessas de escudo infalível, rigor técnico nas seções especializadas, e atualização estrita das datas para **4 de dezembro de 2026** (omitindo data de publicação).
+2. **Ajuste de UX e Preservação de Estado (`MainActivity.java`)**:
+   - O painel de detalhes técnicos (`layoutTechnicalDetails`) preserva seu estado de expansão (`View.VISIBLE` ou `View.GONE`) selecionado pelo usuário enquanto respostas assíncronas de fontes online chegam em segundo plano para a mesma análise (`requestId`).
+   - A redefinição explícita para `View.GONE` ocorre apenas ao iniciar ou limpar uma nova análise (em `clearResultAndAlerts` ou no novo `requestId`).
 
----
+3. **Aprimoramento de Linguagem Acessível para Público Leigo e Idosos**:
+   - Mensagens e orientações de veredito no topo da tela reformuladas com símbolos e ações práticas de cautela (🔴 Perigo de golpe, 🟡 Atenção e cuidado, 🟢 Parece seguro agora).
+   - Inclusão explícita de nota de orientação preventiva, esclarecendo o caráter heurístico e educativo da verificação (sem promessa de proteção ou escudo infalível).
+   - Rigor e detalhes técnicos totalmente mantidos e organizados na área recolhível para especialistas e no diálogo *"O que o app verifica?"*.
 
-## 🛡️ 1. O que foi Corrigido, Alterado e Incrementado
-
-### 1.1 Atualização dos Arquivos Estáticos do Worker (`static-worker-termos/`)
-- **Data de Atualização Alinhada:** Todas as páginas estáticas (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`) foram atualizadas estritamente com a data **4 de dezembro de 2026**, omitindo qualquer menção a "data de publicação".
-- **Fidelidade às Regras e Capacidades do App:**
-  - Inspeção de APK 100% local e offline no celular até **250 MB (262.144.000 bytes)**, sem envio de binário APK para a internet.
-  - Ausência de reputação online para arquivos APK nesta fase.
-  - Verificação de URLs via Cloudflare Workers com timeout de **3000 ms (3 segundos)** e fallback local/offline imediato em falhas de rede.
-  - Controle de concorrência por `requestId` e preservação da área técnica expandida na mesma análise.
-  - Compartilhamento de diagnóstico restrito a texto legível via `ClipboardManager` / `Intent.ACTION_SEND` sem anexar arquivos APK.
-  - Linguagem clara e acessível para leigos e idosos com alertas tricolores (🟢 Parece seguro agora, 🟡 Atenção e cuidado, 🔴 Perigo de golpe) e nota de cautela preventiva.
-
-### 1.2 Refinamento de UX e Acessibilidade (`MainActivity.java`)
-- **Linguagem Direta:** Textos de veredito aprimorados com frases simples do que fazer e avisos de cautela preventiva.
-- **Preservação de Estado de Expansão:** Mantida a visibilidade do painel técnico (`layoutTechnicalDetails`) durante respostas assíncronas do mesmo `requestId`.
-
-### 1.3 Alinhamento de Documentação Legal e Repositório
-- **Página Legal Oficial (`docs/legal/index.html`):** Mantida atualizada e alinhada com as diretrizes de transparência.
-- **Auditoria de Privacidade (LGPD & GDPR):** Zero coleta de PII, zero identificadores de hardware (GAID, MAC, IMEI, GPS) e processamento em memória volátil.
+4. **Atualização dos Arquivos Estáticos do Worker (`static-worker-termos/`)**:
+   - Todos os arquivos estáticos na pasta existente `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) foram atualizados e alinhados às capacidades reais do app.
+   - Atualizada **APENAS** a data de atualização das páginas (4 de dezembro de 2026), **OMITINDO** totalmente qualquer data de publicação.
 
 ---
 
-## 🌐 2. Integração Cloudflare Worker & Portal Estático
+## 🛠️ 2. Decisão Técnica sobre APIs de Inteligência
 
-- **Backend Dedicado (`worker.js` & `worker/index.js`):** Intermediário seguro no Cloudflare Workers (`esseappousiteseguro-api.esseappousiteseguro.workers.dev`).
-- **Pacote de Termos Estáticos (`static-worker-termos/`):** Atualizado na pasta existente para deploy rápido e atualização do Worker `esseappsiteeseguro-termos`.
-
----
-
-## 🔒 3. Auditoria de Segurança, Privacidade e Segredos
-
-- **Proteção Contra Vazamento de Dados Sensíveis:**
-  - As chaves de API externas (`GOOGLE_SAFE_BROWSING_API_KEY` e `URLHAUS_AUTH_KEY`) permanecem armazenadas exclusivamente no arquivo `local.properties` (que está no `.gitignore`).
-  - Nenhuma chave de assinatura (`.jks`, `.keystore`), arquivo `.env` ou segredo de infraestrutura é rastreado ou postado no Git.
+- **Manutenção da Base Atual Integrada**:
+  - Mantida a estrutura atual com análise heurística local combinada a checagens remotas via Cloudflare Workers (`esseappousiteseguro-api.esseappousiteseguro.workers.dev`) integrando **Google Safe Browsing v4, abuse.ch URLhaus, OpenPhish e PhishTank**.
+  - Mantido o timeout estrito de **3000 ms (3 segundos)** e o **fallback offline local imediato** em caso de ausência de sinal, sem rede ou lentidão.
+- **Decisão Técnica**: Não adicionar novas APIs de reputação ou fraude de nicho nesta fase, preservando a simplicidade, autonomia do app, velocidade e ausência de custos operacionais extras.
 
 ---
 
-## 🧪 4. Cobertura de Testes e Qualidade (QA)
+## 📌 3. Pendências Ativas (Próximos Passos de Validação)
 
-- **Suíte de Testes Automatizados:** 84 testes unitários executados e aprovados com sucesso (`84 passed, 0 failed`).
-- **Validação de Build:** Compilação do projeto concluída sem erros ou avisos de bloqueio.
+1. **Testes Práticos em Aparelhos Físicos**:
+   - **Storage Access Framework (`content://` URIs)**: Testar a seleção de arquivos APK em gerenciadores de arquivos de múltiplos fabricantes (Samsung One UI, Xiaomi MIUI/HyperOS, Motorola) e versões de Android (API 24 a 36).
+   - **Rede Instável ou Offline com Timeout de 3000 ms**: Validar o comportamento visual e a resposta do fallback offline local quando o dispositivo estiver sem conexão ou em rede com alta latência.
+   - **APKs Próximos de 250 MB em Aparelhos de Menor Memória**: Testar o comportamento do sistema e do Garbage Collector ao processar arquivos APK de grande porte (200 MB a 249 MB) em dispositivos com 2 GB ou 3 GB de RAM.
+
+2. **Upload dos Arquivos Estáticos no Cloudflare Workers**:
+   - Envio manual dos 6 arquivos contidos em `static-worker-termos/` na tela *"Carregue arquivos estáticos para atualizar seu Worker"* do serviço `esseappsiteeseguro-termos` no painel do Cloudflare antes de fechar o ciclo no GitHub Desktop.
+
+---
+
+## 🔒 4. Configurações de Build, Release e Segurança
+
+- **Invariabilidade de Build/Release**: Configurações de compilação, `targetSdk = 36`, `compileSdk = 36`, chaves de assinatura, regras ProGuard/R8 (`proguard-rules.pro`) e geração de pacotes `.aab` mantidas **100% inalteradas**.
+- **Datas Futuras e Lançamento**: Sem registro de datas futuras, promessas de lançamento ou cronogramas especulativos.
+- **Isolamento de Segredos**: Arquivo `local.properties` (contendo chaves privadas locais) mantido estritamente no `.gitignore`. Nenhuma chave privada ou certificado postado no Git.
