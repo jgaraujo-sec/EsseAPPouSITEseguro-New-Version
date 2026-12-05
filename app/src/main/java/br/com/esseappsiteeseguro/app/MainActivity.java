@@ -514,20 +514,23 @@ public class MainActivity extends AppCompatActivity {
                 bgResId = R.color.alert_red_bg;
                 borderResId = R.color.alert_red_border;
                 textResId = R.color.alert_red_text;
-                verdictText = "Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.";
+                verdictText = "🔴 PERIGO DE GOLPE: Foram encontrados sinais fortes de risco ou fraude!\n\n" +
+                              "• Orientação prática: NÃO abra este site, NÃO instale o aplicativo e NÃO informe senhas, CPF ou dados bancários.";
                 break;
             case YELLOW:
                 bgResId = R.color.alert_yellow_bg;
                 borderResId = R.color.alert_yellow_border;
                 textResId = R.color.alert_yellow_text;
-                verdictText = "Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.";
+                verdictText = "🟡 ATENÇÃO E CUIDADO: Não foi possível confirmar segurança total!\n\n" +
+                              "• Orientação prática: Este endereço ou aplicativo pede permissões delicadas ou possui pontos atípicos. Desconfie e só continue se tiver certeza da fonte oficial.";
                 break;
             case GREEN:
             default:
                 bgResId = R.color.alert_green_bg;
                 borderResId = R.color.alert_green_border;
                 textResId = R.color.alert_green_text;
-                verdictText = "Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.";
+                verdictText = "🟢 PARECE SEGURO AGORA, MAS MANTENHA A CAUTELA!\n\n" +
+                              "• Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o endereço é o oficial do órgão ou banco antes de digitar seus dados.";
                 break;
         }
 
@@ -541,17 +544,20 @@ public class MainActivity extends AppCompatActivity {
         tvAlertBannerTitle.setText(level.getTitle());
         tvAlertBannerTitle.setTextColor(textColor);
 
-        // Veredito simples e exato no topo do alerta
+        // Veredito simples e exato no topo do alerta para leitura acessível e clara
         tvAlertBannerSubtitle.setText(verdictText);
         tvAlertBannerSubtitle.setTextColor(textColor);
 
-        // Orientação preventiva curta
+        // Orientação preventiva curta com nota de cautela para o público geral e leigo
+        String disclaimerNote = "\n\n⚠️ Nota de Cautela: Esta verificação é uma ferramenta preventiva e educativa de apoio. Nenhuma análise heurística garante proteção 100% infalível. Confirme sempre transações e dados nos canais oficiais de atendimento.";
+
         if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
             String apkExplanation = result.getExplanationBody() +
-                    "\n\nAnálise feita localmente (offline) no seu aparelho, sem enviar o APK para a internet. A checagem online em tempo real para APKs poderá ser adicionada em versões futuras.";
+                    "\n\n📱 Inspeção realizada 100% no seu aparelho (offline), sem enviar o arquivo para a internet." +
+                    disclaimerNote;
             tvExplanationText.setText(apkExplanation);
         } else {
-            tvExplanationText.setText(result.getExplanationBody());
+            tvExplanationText.setText(result.getExplanationBody() + disclaimerNote);
         }
 
         // Preenche a seção de Detalhes Técnicos organizada em 3 grupos

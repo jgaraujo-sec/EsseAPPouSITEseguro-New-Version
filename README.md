@@ -68,11 +68,11 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 
 ---
 
-### 🎨 4. Interface Otimizada e Experiência do Usuário (UI/UX)
-- **Vereditos Claros para Leigos**:
-  - Destaque imediato no topo da tela com classificação tricolor (**ALERTA VERDE**, **ALERTA AMARELO**, **ALERTA VERMELHO**) e resumo explicativo em linguagem simples.
-- **Painel de Especialistas Recolhido (`View.GONE`)**:
-  - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, preservando o estado de expansão/recolhimento na mesma análise quando os resultados remotos chegam.
+### 🎨 4. Interface Otimizada e Acessível (Público Leigo e Idosos)
+- **Vereditos Claros e Acessíveis**:
+  - Destaque no topo da tela com classificação tricolor (**🔴 ALERTA VERMELHO**, **🟡 ALERTA AMARELO**, **🟢 ALERTA VERDE**) acompanhados de orientações práticas do que o usuário deve fazer e nota de cautela preventiva (sem promessa de escudo infalível).
+- **Painel de Especialistas Recolhido (`View.GONE`) e Preservado**:
+  - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, preservando o estado de expansão/recolhimento selecionado pelo usuário durante respostas assíncronas do mesmo `requestId`.
 - **Modal de Aviso Responsivo (`dialog_notice.xml`)**:
   - Estruturado em `LinearLayout` vertical com `ScrollView` flexível (`0dp` / `weight=1`) e botão **"Entendi" fixo na parte inferior**, garantindo leitura perfeita de comunicados do sistema em qualquer tamanho de tela.
 
