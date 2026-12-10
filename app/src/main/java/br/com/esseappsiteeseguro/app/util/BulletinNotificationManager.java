@@ -1,0 +1,252 @@
+package br.com.esseappsiteeseguro.app.util;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+
+import br.com.esseappsiteeseguro.app.MainActivity;
+import br.com.esseappsiteeseguro.app.R;
+import br.com.esseappsiteeseguro.app.model.ThreatBulletin;
+
+/**
+ * Gerenciador de notificações na barra do Android para o Boletim Informativo e Avisos de Segurança.
+ * Suporta configuração de canais no Android 8+ (API 26+), verificação da permissão POST_NOTIFICATIONS (API 33+),
+ * agendamento/vigência, controle de duplicidade por ID persistido localmente, flexibilidade de textos e
+ * redirecionamento via PendingIntent para a MainActivity.
+ * Estrutura preparada para extensão com Push Notifications / FCM / WorkManager em tempo real.
+ */
+public class BulletinNotificationManager {
+
+    public static final String CHANNEL_ID = "bulletin_notification_channel";
+    public static final String CHANNEL_NAME = "Boletins Informativos de Segurança";
+    public static final String CHANNEL_DESCRIPTION = "Notificações de alertas e boletins de segurança do aplicativo";
+
+    private static final String PREFS_NAME = "app_prefs";
+    private static final String PREF_PREFIX_BULLETIN_NOTIFIED = "bulletin_notified_";
+    private static final String PREF_PREFIX_NOTICE_NOTIFIED = "notice_notified_";
+
+    /**
+     * Configura o canal de notificação para Android 8.0 (API 26) ou superior.
+     * Define importância padrão, habilita vibração e emblema (badge) no ícone do aplicativo.
+     */
+    public static void createNotificationChannel(Context context) {
+        if (context == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription(CHANNEL_DESCRIPTION);
+            channel.enableVibration(true);
+            channel.setShowBadge(true);
+
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    /**
+     * Verifica se as notificações do aplicativo estão ativas nas configurações gerais do sistema Android.
+     */
+    public static boolean areNotificationsEnabled(Context context) {
+        if (context == null) return false;
+        return NotificationManagerCompat.from(context).areNotificationsEnabled();
+    }
+
+    /**
+     * Verifica se a permissão de runtime POST_NOTIFICATIONS (Android 13+ / API 33+) foi concedida pelo usuário.
+     * Em versões anteriores ao Android 13, retorna true por padrão se o aplicativo estiver habilitado a notificar.
+     */
+    public static boolean isNotificationPermissionGranted(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+        return true;
+    }
+
+    /**
+     * Verifica se o aplicativo possui autorização completa para exibir notificações na barra do sistema,
+     * combinando o estado do canal no sistema e a permissão POST_NOTIFICATIONS (API 33+).
+     */
+    public static boolean hasNotificationPermission(Context context) {
+        if (context == null) return false;
+        return areNotificationsEnabled(context) && isNotificationPermissionGranted(context);
+    }
+
+    /**
+     * Verifica se uma notificação para determinado ID já foi exibida previamente.
+     */
+    public static boolean isAlreadyNotified(Context context, String id) {
+        if (context == null || id == null || id.trim().isEmpty()) return false;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(PREF_PREFIX_BULLETIN_NOTIFIED + id, false) ||
+               prefs.getBoolean(PREF_PREFIX_NOTICE_NOTIFIED + id, false);
+    }
+
+    /**
+     * Marca o ID do boletim ou aviso como notificado localmente em SharedPreferences.
+     */
+    public static void markAsNotified(Context context, String id) {
+        if (context == null || id == null || id.trim().isEmpty()) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean(PREF_PREFIX_BULLETIN_NOTIFIED + id, true).apply();
+    }
+
+    /**
+     * Dispara notificação na barra do Android para o Boletim Informativo se ativo, vigente,
+     * não notificado anteriormente e com permissão POST_NOTIFICATIONS concedida.
+     */
+    public static boolean postBulletinNotification(Context context, ThreatBulletin bulletin, boolean preferShortMode) {
+        if (context == null || bulletin == null) return false;
+
+        long now = System.currentTimeMillis();
+        if (!bulletin.isValidAndActive(now)) {
+            return false;
+        }
+
+        String id = bulletin.getId();
+        if (id == null || id.trim().isEmpty()) return false;
+
+        if (isAlreadyNotified(context, id)) {
+            return false;
+        }
+
+        if (!hasNotificationPermission(context)) {
+            return false;
+        }
+
+        createNotificationChannel(context);
+
+        String title = MainActivity.sanitizePlaintext(bulletin.getResolvedNotificationTitle());
+        String text = MainActivity.sanitizePlaintext(bulletin.getResolvedNotificationText(preferShortMode));
+
+        if (title.isEmpty()) {
+            title = "Boletim Informativo";
+        }
+        if (text.isEmpty()) {
+            text = "Confira o boletim informativo da semana";
+        }
+
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(MainActivity.EXTRA_OPEN_BULLETIN, true);
+        intent.putExtra(MainActivity.EXTRA_BULLETIN_ID, id);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+
+        int notificationId = Math.abs(id.hashCode());
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                pendingFlags
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build());
+            markAsNotified(context, id);
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Dispara notificação na barra do Android para o aviso de segurança (NoticeInfo).
+     */
+    public static boolean postNoticeNotification(Context context, MainActivity.NoticeInfo notice) {
+        if (context == null || notice == null) return false;
+        if (!notice.active) return false;
+
+        long now = System.currentTimeMillis();
+        if (!ThreatBulletinSecurityValidator.isScheduleValid(notice.startsAt, now)) {
+            return false;
+        }
+
+        String id = notice.id;
+        if (id == null || id.trim().isEmpty()) return false;
+
+        if (isAlreadyNotified(context, id)) {
+            return false;
+        }
+
+        if (!hasNotificationPermission(context)) {
+            return false;
+        }
+
+        createNotificationChannel(context);
+
+        String title = "Aviso de Segurança";
+        String text = MainActivity.sanitizePlaintext(notice.message);
+        if (text.isEmpty()) {
+            text = "Confira o aviso de segurança da semana";
+        }
+
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setAction(Intent.ACTION_VIEW);
+        intent.putExtra(MainActivity.EXTRA_OPEN_BULLETIN, true);
+        intent.putExtra(MainActivity.EXTRA_NOTICE_ID, id);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+
+        int notificationId = Math.abs(id.hashCode());
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                pendingFlags
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build());
+            markAsNotified(context, id);
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+}

@@ -2,8 +2,40 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Permissões de Rede -->
+    <!-- Requerida para consulta ao Worker central, APIs de análise online e carregamento de miniaturas de mídia/YouTube -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Requerida para verificação de conectividade antes de chamadas de rede/imagem, evitando falhas ruidosas e atrasos se offline -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Permissão de Notificações no Android 13+ (API 33+) -->
+    <!-- Requerida para exibição de avisos e boletins informativos de segurança na barra de status do sistema -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Permissão Base para Notificações em Tempo Real / Agendamento em Segundo Plano -->
+    <!-- Permite que o app reative os agendamentos e ouvintes de notificações de boletins quando o dispositivo reinicia -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Declaração de intenções para garantia de visibilidade de pacotes no Android 11+ (API 30+) ao abrir links externos e vídeos -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="www.youtube.com" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:host="youtu.be" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

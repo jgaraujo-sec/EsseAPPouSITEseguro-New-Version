@@ -199,18 +199,37 @@
 
         <!-- TERMOS DE SERVIÇO -->
         <section id="termos" class="card">
-            <h2>📜 Termos de Serviço</h2>
-            <p><span class="badge">Última atualização: 4 de dezembro de 2026</span></p>
+            <h2>📜 Termos de Serviço e Aviso Legal</h2>
+            <p><span class="badge">Última atualização: 10 de dezembro de 2026</span></p>
 
-            <p style="margin-top: 1rem;">Os presentes Termos de Serviço regem a utilização do aplicativo móvel <strong>"Esse APP ou Site é seguro?"</strong> (registrado sob o pacote <code>br.com.esseappsiteeseguro.app</code>) e de seus serviços de verificação associados.</p>
+            <p style="margin-top: 1rem;">Os presentes Termos de Serviço e Aviso Legal regem a utilização do aplicativo móvel <strong>"Esse APP ou Site é seguro?"</strong> (registrado sob o pacote <code>br.com.esseappsiteeseguro.app</code>) e de seus serviços de verificação associados.</p>
 
             <h3>1. Aceitação dos Termos</h3>
             <p>Ao utilizar o aplicativo ou acessar qualquer um de seus recursos de verificação, você concorda expressamente com os presentes Termos de Serviço e com a nossa Política de Privacidade. Caso não concorde com qualquer disposição aqui estabelecida, orientamos interromper o uso da aplicação.</p>
 
-            <h3>2. Natureza Estática, Preventiva, Informativa e Heurística</h3>
-            <p>O aplicativo foi desenvolvido com caráter exclusivamente <strong>preventivo, informativo, educativo e de apoio heurístico</strong>. Sua finalidade é auxiliar o usuário a identificar potenciais indícios de engenharia social, fraudes financeiras, phishing e aplicativos modificados ou maliciosos em ambiente Android.</p>
+            <h3>2. Caráter Informativo, Educativo, Preventivo e Heurístico</h3>
+            <p>O aplicativo foi desenvolvido com finalidade exclusivamente <strong>informativa, educativa, preventiva e de apoio heurístico</strong> contra golpes e ameaças digitais em ambiente Android.</p>
+            <ul>
+                <li><strong>Caráter Educativo e Preventivo:</strong> Os boletins informativos, alertas e diagnósticos técnicos visam conscientizar e orientar o usuário sobre técnicas de fraudes e engenharia social recorrentes (como golpes do Pix, ligações falsas de bancos e links suspeitos).</li>
+                <li><strong>Não Substituição de Canais Oficiais ou Especialistas:</strong> O aplicativo <strong>NÃO substitui</strong> canais oficiais de atendimento, autoridades públicas (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal), perícia técnica/forense nem orientação jurídica ou técnica especializada.</li>
+            </ul>
 
-            <h3>3. Análise Local e Offline de Arquivos APK (Até 250 MB)</h3>
+            <h3>3. Mídia e Links de Terceiros (Plataformas Externas e YouTube)</h3>
+            <p>Os boletins informativos e avisos disponibilizados no aplicativo podem exibir mídias e conteúdos de terceiros, incluindo miniaturas, títulos, identificadores e links para vídeos hospedados em plataformas externas (como o <strong>YouTube</strong>).</p>
+            <ul>
+                <li><strong>Termos e Políticas de Terceiros:</strong> A disponibilidade, o funcionamento, as políticas de privacidade e os termos de uso de conteúdos de terceiros pertencem única e exclusivamente aos seus respectivos provedores e plataformas externas.</li>
+                <li><strong>Abertura Externa por Iniciativa do Usuário:</strong> Os links de terceiros são abertos fora do aplicativo (no app do YouTube ou no navegador padrão do dispositivo) por decisão voluntária do usuário. O aplicativo não controla, não altera nem se responsabiliza pelo conteúdo ou indisponibilidade de serviços externos.</li>
+                <li><strong>Exigência Estrita de HTTPS:</strong> Qualquer recurso de mídia ou link de ação exige obrigatoriamente protocolo seguro <code>https://</code> válido com host de domínio explícito.</li>
+            </ul>
+
+            <h3>4. Funcionamento de Avisos e Notificações (Comportamento Atual e Evolução Futura)</h3>
+            <ul>
+                <li><strong>Comportamento Atual:</strong> A exibição de avisos e o agendamento/disparo de notificações locais na barra do Android ocorrem exclusivamente quando o aplicativo consulta o servidor Cloudflare Worker e processa um boletim informativo ativo e vigente (respeitando agendamento <code>startsAt</code>, permissão <code>POST_NOTIFICATIONS</code> no Android 13+ e controle de duplicidade por ID em <code>SharedPreferences</code>).</li>
+                <li><strong>Ausência de Monitoramento Contínuo em Tempo Real:</strong> Esclarece-se expressamente que <strong>não existe monitoramento contínuo em tempo real nem rastreamento de navegação em segundo plano</strong> na versão atual do aplicativo.</li>
+                <li><strong>Transparência quanto à Evolução Futura:</strong> Reservamos a previsão de futura evolução de notificações e monitoramento em tempo real com clareza e transparência para atualizações vindouras, garantindo que qualquer novo recurso será previamente informado e submetido aos devidos controles do usuário.</li>
+            </ul>
+
+            <h3>5. Análise Local e Offline de Arquivos APK (Até 250 MB)</h3>
             <ul>
                 <li><strong>Processamento 100% Local no Dispositivo:</strong> A verificação de arquivos instaladores (APK) é executada inteiramente de forma local e offline no próprio aparelho Android do usuário.</li>
                 <li><strong>Proibição de Upload do Binário APK:</strong> O arquivo binário APK permanece estritamente no dispositivo do usuário e <strong>NUNCA é enviado, transmitido ou copiado para a internet ou para servidores externos</strong>. É estritamente proibido carregar ou enviar arquivos APK para o servidor intermediário.</li>
@@ -219,7 +238,7 @@
                 <li><strong>Limite Estrito Pré-Leitura (250 MB / 262.144.000 bytes):</strong> Para preservar a integridade da memória RAM do dispositivo Android e prevenir falhas de falta de memória (OOM), arquivos APK com tamanho superior a 250 MB têm a leitura interrompida imediatamente antes de qualquer abertura de fluxo de dados.</li>
             </ul>
 
-            <h3>4. Verificação de Sites, Links e Endereços Web</h3>
+            <h3>6. Verificação de Sites, Links e Endereços Web</h3>
             <ul>
                 <li><strong>Análise Local + Consultas Remotas Leves:</strong> Quando a verificação online está ativa, o aplicativo realiza checagens técnicas locais e consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura com o servidor central.</li>
                 <li><strong>Fallback Offline Imediato:</strong> Em caso de ausência de sinal de rede, falha de comunicação ou timeout estrito de 3 segundos no servidor, o aplicativo realiza <strong>fallback offline local imediato</strong>, apresentando o resultado com base na análise heurística local.</li>
@@ -227,16 +246,16 @@
                 <li><strong>Sem Interferência Indevida:</strong> As checagens operam sem promessa de infalibilidade e sem realizar interferência indevida em sistemas ou servidores de terceiros.</li>
             </ul>
 
-            <h3>5. Controles do Usuário e Compartilhamento Resumido</h3>
+            <h3>7. Controles do Usuário e Compartilhamento Resumido</h3>
             <ul>
-                <li><strong>Interface e Rótulos Atualizados:</strong> O aplicativo disponibiliza os botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão <code>View.GONE</code>), <code>"Limpar resultado"</code> e <code>"Compartilhar"</code>.</li>
+                <li><strong>Interface e Rótulos Atualizados:</strong> O aplicativo disponibiliza os botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão <code>View.GONE</code>), <code>"Limpar resultados"</code> e <code>"Compartilhar"</code>.</li>
                 <li><strong>Manutenção da Expansão Técnica:</strong> A seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise quando a resposta remota chega do servidor.</li>
                 <li><strong>Regra do Compartilhamento:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita aos termos e regras do aplicativo de destino selecionado pelo usuário.</li>
             </ul>
 
-            <h3>6. Limitações da Análise, Falsos Positivos e Isenção de Responsabilidade</h3>
+            <h3>8. Limitações da Análise, Falsos Positivos e Isenção de Responsabilidade</h3>
             <div class="alert-box">
-                <strong>⚠️ AVISO IMPORTANTE SOBRE LIMITAÇÕES:</strong> Os diagnósticos e alertas exibidos (Verde, Amarelo e Vermelho) correspondem a uma estimativa heurística e estatística baseada nas regras e bases de conhecimento disponíveis. <strong>Podem ocorrer falsos positivos (alertas em itens legítimos) e falsos negativos (ameaças não detectadas ou de dia zero / zero-day). Não há garantia de segurança absoluta.</strong>
+                <strong>⚠️ AVISO IMPORTANTE SOBRE LIMITAÇÕES E ISENÇÃO DE GARANTIAS:</strong> Os diagnósticos e alertas exibidos (Verde, Amarelo e Vermelho) correspondem a uma estimativa heurística e estatística baseada nas regras e bases de conhecimento disponíveis. <strong>Podem ocorrer falsos positivos (alertas em itens legítimos) e falsos negativos (ameaças não detectadas ou de dia zero / zero-day). Não há garantia de segurança absoluta.</strong>
             </div>
             <p>O aplicativo não garante segurança absoluta e <strong>não substitui um antivírus completo com verificação em tempo real, ambientes de execução isolada (sandbox dinâmico), perícia forense especializada, as proteções nativas do sistema operacional Android ou a avaliação humana</strong>. A responsabilidade ao abrir links, navegar em sites ou instalar aplicativos pertence exclusivamente ao usuário, sendo recomendada a confirmação direta nos canais das autoridades e instituições oficiais:</p>
             <ul>
@@ -247,14 +266,14 @@
                 <li>Polícia Federal</li>
             </ul>
 
-            <h3>7. Proibição de Uso Abusivo ou Automatizado</h3>
+            <h3>9. Proibição de Uso Abusivo ou Automatizado</h3>
             <p>É estritamente proibido utilizar a aplicação ou o backend intermediário para fins ilícitos, engenharia reversa maliciosa, disseminação de malware, requisições automáticas massivas, ataques de negação de serviço (DoS/DDoS) ou exploração indevida da infraestrutura do Cloudflare Workers ou das APIs parceiras.</p>
         </section>
 
         <!-- POLÍTICA DE PRIVACIDADE -->
         <section id="privacidade" class="card">
             <h2>🔒 Política de Privacidade &amp; Proteção de Dados (LGPD &amp; GDPR)</h2>
-            <p><span class="badge">Última atualização: 4 de dezembro de 2026</span></p>
+            <p><span class="badge">Última atualização: 10 de dezembro de 2026</span></p>
 
             <h3 style="margin-top: 1rem;">1. Compromisso com a Privacidade e Normas Globais</h3>
             <p>A privacidade do usuário é um pilar fundamental do <strong>Esse APP ou Site é seguro?</strong>. Nossa arquitetura foi projetada segundo os princípios de <em>Privacy by Design</em> (Privacidade desde a Concepção) e minimização estrita de dados, em estrito cumprimento das diretrizes de políticas da <strong>Google Play Store (Política de Dados do Usuário)</strong>, da <strong>Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018)</strong> e do <strong>Regulamento Geral sobre a Proteção de Dados (GDPR)</strong>.</p>
@@ -266,7 +285,7 @@
             <ul>
                 <li><strong>Zero Coleta de Dados Pessoais:</strong> Não há nenhuma coleta, armazenamento, processamento ou transmissão de dados pessoais de identificação.</li>
                 <li><strong>Zero Coleta de Identificadores do Dispositivo:</strong> Não coletamos e não lemos endereço MAC, ID de publicidade (GAID), IMEI, número de série ou localização por GPS.</li>
-                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP.</li>
+                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP. Não há monitoramento contínuo em tempo real nesta versão.</li>
                 <li><strong>Auditabilidade Aberta no Código-Fonte:</strong> A ausência total de mecanismos de coleta pode ser confirmada diretamente no código-fonte do projeto, no qual é possível verificar a inexistência de rastreadores (<em>trackers</em>), redes de anúncios (<em>ad networks</em>) ou coletores de telemetria.</li>
             </ul>
 
@@ -285,10 +304,16 @@
                 <li>Nesta fase, não há reputação online de APK em tempo real ativa.</li>
             </ul>
 
-            <h3>6. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
+            <h3>6. Mídias de Terceiros (YouTube) e Notificações Locais</h3>
+            <ul>
+                <li><strong>Notificações Locais e Histórico Privado:</strong> Notificações e avisos são armazenados localmente em <code>SharedPreferences</code> para evitar duplicidades, sem envio de métricas. As notificações operam ao consultar o Worker e processar o boletim ativo, sem monitoramento contínuo em tempo real.</li>
+                <li><strong>Mídias Externas Criptografadas em HTTPS:</strong> Miniaturas de vídeo, imagens e links do YouTube ou terceiros exigem protocolo seguro <code>https://</code>. A disponibilidade e os termos pertencem às respectivas plataformas externas.</li>
+            </ul>
+
+            <h3>7. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
             <p>O recurso de compartilhamento da interface (botão <code>"Compartilhar"</code>) envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto). <strong>Nenhum arquivo binário APK é anexado ou enviado pelo aplicativo</strong>, ficando a entrega efetiva sujeita às regras e políticas do aplicativo de destino escolhido pelo usuário.</p>
 
-            <h3>7. Alterações nesta Política</h3>
+            <h3>8. Alterações nesta Política</h3>
             <p>Reservamo-nos o direito de atualizar estes termos e políticas para refletir melhorias técnicas ou requisitos legais. Recomendamos a consulta periódica a esta página.</p>
         </section>
 
@@ -314,7 +339,7 @@
                 <li><strong>Identidade e Hash SHA-256:</strong> Extrai o nome do pacote e gera a assinatura digital única de Hash SHA-256 do arquivo.</li>
                 <li><strong>Certificados X.509 e Esquemas de Assinatura:</strong> Identifica certificados de teste/depuração (<em>Android Debug / AOSP Test Keys</em>), chaves fracas (&lt; 2048 bits), validades anômalas e esquemas legados (v1 sem v2/v3). Proíbe Alerta Verde para pacotes modificados (MODs).</li>
                 <li><strong>Integridade ZIP, Magic Bytes e Agrupamento de Repetições:</strong> Detecta ataques <em>Zip Slip</em> (<code>../</code>), <em>Zip Bomb</em> e exibe resumo consolidado de entradas duplicadas. Inspeciona os primeiros bytes (<em>magic bytes</em> <code>PK</code>, <code>DEX</code>, <code>ELF</code>, <code>#!</code>) de arquivos mascarados sob extensões de mídia. Agrupa repetições de bibliotecas nativas (<code>.so</code>), scripts e shaders (<code>.sh</code>) e URLs/IPs embutidos.</li>
-                <li><strong>Combinações Tóxicas de Permissões:</strong> Monitora 11 cruzamentos de alto risco no manifesto (Acessibilidade + Internet, Leitura de Notificações/2FA + Internet, Sobreposição de Tela + Busca de Apps Bancários, SMS + Internet e Administrador do Dispositivo + Boot).</li>
+                <li><strong>Combinações Tóxicas de Permissões:</strong> Monitora combinações de alto risco no manifesto (Acessibilidade + Internet, Leitura de Notificações/2FA + Internet, Sobreposição de Tela + Busca de Apps Bancários, SMS + Internet e Administrador do Dispositivo + Boot).</li>
             </ul>
         </section>
 

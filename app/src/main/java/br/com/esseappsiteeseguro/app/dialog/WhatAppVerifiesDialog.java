@@ -5,12 +5,14 @@ import androidx.appcompat.app.AlertDialog;
 
 /**
  * Diálogo informativo ("O que o app verifica") explicando a abrangência e os limites da verificação.
+ * Atualizado em 10 de dezembro de 2026.
  */
 public class WhatAppVerifiesDialog {
 
     public static final String DIALOG_TITLE = "O que o app verifica?";
 
-    public static final String DIALOG_TEXT = "O QUE O APLICATIVO VERIFICA\n\n" +
+    public static final String DIALOG_TEXT = "O QUE O APLICATIVO VERIFICA\n" +
+            "Última atualização: 10 de dezembro de 2026\n\n" +
             "1. SITES, LINKS E ENDEREÇOS WEB\n" +
             "• Identifica sinais de imitação (phishing/lookalike) de bancos, lojas ou órgãos públicos oficiais (como Gov.br, Receita Federal, Caixa, Banco do Brasil, Itaú, Bradesco, Santander, Nubank, Correios e Detran).\n" +
             "• Destaque à Veracidade do Domínio Principal: Destaca o domínio principal e a presença de subdomínios, reduzindo falsos positivos em TLDs (.com.br, .gov.br, .org.br, .io, .app) e portas legítimas de aplicação com HTTPS ativo e bases íntegras.\n" +
@@ -27,10 +29,11 @@ public class WhatAppVerifiesDialog {
             "• Detecção de Impostores e Módulos Modificados (MODs): Alerta sobre aplicativos modificados não oficiais ou que fingem ser aplicativos de marcas/órgãos oficiais.\n" +
             "• Combinações Tóxicas e Impacto Prático de Permissões: Explica em linguagem simples o impacto prático de permissões sensíveis (Acessibilidade, Sobreposição de Tela, Leitura de SMS e Instalação de Pacotes) e alerta sobre combinações de alto risco com acesso à internet.\n\n" +
             "3. AVISO DE PREVENÇÃO, FALSOS POSITIVOS E LIMITES DA ANÁLISE\n" +
-            "• Apoio Preventivo e Heurístico: Este aplicativo atua como uma ferramenta auxiliar e preventiva de análise estática e heurística. A verificação do domínio ou aplicativo não substitui a conferência da fonte/canal oficial antes de informar dados sensíveis, senhas ou pagamentos.\n" +
+            "• Apoio Preventivo e Heurístico: Este aplicativo atua como uma ferramenta auxiliar e preventiva de análise estática e heurística com caráter puramente informativo e educativo, sem substituir canais oficiais de atendimento, autoridades públicas ou orientação especializada.\n" +
+            "• Boletim Informativo de Segurança e Mídias de Terceiros: Exibe recomendações práticas sobre golpes na tela inicial. Pode exibir miniaturas, títulos, identificadores e links para conteúdos e vídeos de plataformas externas (como YouTube), cujos termos, disponibilidade e privacidade pertencem aos seus respectivos serviços.\n" +
+            "• Notificações na Barra do Android: Os alertas e notificações locais do boletim ocorrem quando o aplicativo consulta o servidor Worker e processa o boletim ativo. Não existe monitoramento contínuo em tempo real na versão atual, estando reservada a previsão de futura evolução de notificações em tempo real com clareza e transparência.\n" +
             "• Falsos Positivos e Falsos Negativos: Por utilizar regras heurísticas e estatísticas, o aplicativo pode emitir alertas amarelados em sites ou arquivos legítimos (falsos positivos) ou não detectar ameaças totalmente inéditas / ataques de dia zero (falsos negativos).\n" +
-            "• Avisos Informativos Internos: O aplicativo pode exibir avisos informativos únicos do servidor contendo links https:// educativos ou oficiais que abrem externamente no navegador ou aplicativo correspondente por iniciativa do usuário.\n" +
-            "• Limites de Garantia: O aplicativo não garante segurança absoluta, não substitui antivírus completo, proteções nativas do sistema operacional Android, análise pericial, avaliação humana ou a confirmação direta nos canais oficiais de atendimento das instituições.";
+            "• Limites de Garantia & Responsabilidade: O aplicativo não coleta nem envia arquivos APK, histórico de consultas ou dados do usuário. O aplicativo não garante segurança absoluta, não substitui antivírus completo, proteções nativas do sistema operacional Android, análise pericial, avaliação humana ou a confirmação direta nos canais oficiais de atendimento das instituições (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).";
 
     public static void showDialog(Context context) {
         if (context == null) return;

@@ -24,7 +24,7 @@
 
         <section class="card">
             <h2>🔒 Política de Privacidade &amp; Proteção de Dados</h2>
-            <div class="date-badge">Última atualização: 4 de dezembro de 2026</div>
+            <div class="date-badge">Última atualização: 10 de dezembro de 2026</div>
 
             <p>A privacidade do usuário é um pilar fundamental do aplicativo <strong>"Esse App ou Site é Seguro"</strong> (<code>br.com.esseappsiteeseguro.app</code>). Nossa arquitetura foi desenvolvida segundo os princípios de <em>Privacy by Design</em> (Privacidade desde a Concepção) e minimização estrita de dados para garantir total tranquilidade a todos os usuários, incluindo leigos e idosos.</p>
 
@@ -41,7 +41,7 @@
             <ul>
                 <li><strong>Zero Coleta de Dados Pessoais:</strong> Não há nenhuma coleta, armazenamento, processamento ou transmissão de dados pessoais de identificação.</li>
                 <li><strong>Zero Coleta de Identificadores do Dispositivo:</strong> Não coletamos e não lemos endereço MAC, ID de publicidade (GAID), IMEI, número de série ou localização por GPS.</li>
-                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP.</li>
+                <li><strong>Zero Histórico de Navegação ou Rastreamento:</strong> O aplicativo não monitora a navegação geral do usuário e não registra histórico permanente das URLs consultadas ou logs associados ao IP. Não há monitoramento contínuo em tempo real de navegação no estado atual.</li>
                 <li><strong>Auditabilidade Aberta no Código-Fonte:</strong> A ausência total de mecanismos de coleta pode ser confirmada diretamente no código-fonte do projeto, no qual é possível verificar a inexistência de rastreadores (<em>trackers</em>), redes de anúncios (<em>ad networks</em>) ou coletores de telemetria.</li>
             </ul>
 
@@ -60,10 +60,16 @@
                 <li>Nesta fase, não há reputação online de APK em tempo real ativa.</li>
             </ul>
 
-            <h3>6. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
-            <p>O recurso de compartilhamento da interface (via <code>ClipboardManager</code> ou <code>Intent.ACTION_SEND</code>) envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de mensagens ou ferramenta escolhida pelo usuário (como WhatsApp). <strong>Nenhum arquivo binário APK é anexado ou enviado pelo aplicativo</strong>, ficando a entrega efetiva sujeita às regras do aplicativo de destino selecionado.</p>
+            <h3>6. Notificações, Boletim Informativo e Mídias de Terceiros</h3>
+            <ul>
+                <li><strong>Controle de Notificações e Dispensas:</strong> O registro de notificações exibidas e boletins dispensados é mantido de forma <strong>100% privada e local no dispositivo em <code>SharedPreferences</code></strong> para prevenir duplicidades. As notificações operam quando o app consulta o Worker e processa o boletim ativo, sem monitoramento contínuo em tempo real nesta versão.</li>
+                <li><strong>Recursos de Mídia Criptografados via HTTPS (YouTube):</strong> Imagens, miniaturas de vídeo do YouTube e links do Boletim Informativo exigem obrigatoriamente protocolo seguro <code>https://</code> válido com host explícito, operando sem coleta ou transmissão de dados pessoais. As políticas de privacidade e termos do YouTube e de terceiros aplicam-se a seus respectivos conteúdos.</li>
+            </ul>
 
-            <h3>7. Contato Oficial &amp; Encarregado de Proteção de Dados</h3>
+            <h3>7. Compartilhamento Restrito a Resumo Textual Escolhido pelo Usuário</h3>
+            <p>O recurso de compartilhamento da interface (via <code>ClipboardManager</code> ou <code>Intent.ACTION_SEND</code>) envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de mensagens ou ferramenta escolhida pelo usuário (como WhatsApp). <strong>Nenhum arquivo binário APK é anexado ou enviado pelo aplicativo</strong>, ficando a entrega efetiva sujeita às regras do aplicativo de destino selecionado pelo usuário.</p>
+
+            <h3>8. Contato Oficial &amp; Encarregado de Proteção de Dados</h3>
             <div class="contact-box">
                 <p><strong>Responsável Técnico / Desenvolvedor:</strong> Jeovane Guimarães Araujo (JG Araújo)</p>
                 <p><strong>E-mail Oficial de Privacidade &amp; Suporte:</strong> <a href="mailto:esseappousiteseguro@gmail.com">esseappousiteseguro@gmail.com</a></p>

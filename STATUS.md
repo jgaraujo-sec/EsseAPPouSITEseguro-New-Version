@@ -1,8 +1,8 @@
 # 🚀 Relatório de Status do Projeto — Esse APP ou SITE é seguro?
 
 **Aplicativo:** `br.com.esseappsiteeseguro.app`  
-**Data da Última Atualização:** 4 de dezembro de 2026  
-**Estado Geral do Projeto:** 100% Operacional, Compilação & Suíte de Testes Aprovados (84/84 Passou)
+**Data da Última Atualização:** 10 de dezembro de 2026  
+**Estado Geral do Projeto:** 100% Operacional, Compilação & Suíte de Testes Aprovados
 
 ---
 
@@ -10,9 +10,14 @@
 
 1. **Garantia de Não Regressão e Integridade Funcional**:
    - Preservados 100% todos os IDs de view, listeners, seletores de arquivos, diálogos e fluxos de análise.
-   - **84/84 testes unitários automatizados aprovados com sucesso (`84 passed, 0 failed`)**.
+   - **96/96 testes unitários automatizados aprovados com sucesso (`96 passed, 0 failed, 0 skipped`)**.
    - Mantida intacta a consulta remota leve via Cloudflare Workers com timeout estrito de 3000 ms e fallback local/offline imediato.
    - Mantida intacta a inspeção local e offline de arquivos APK de até 250 MB (262.144.000 bytes) sem envio de binário pela rede.
+
+2. **Conclusão dos Blocos 1, 2 e 3 (Boletim Informativo & Notificações)**:
+   - **Bloco 1 (Modelo, Banco e Validações)**: Modelo `ThreatBulletin` com sanitização unificada `sanitizePlaintext()`, agendamento por data/hora (`startsAt`), banco SQLite local `BulletinDatabaseHelper` e validação estrita de URLs `https://` com suporte a mídias e vídeos em plataformas autorizadas (YouTube) via `ThreatBulletinSecurityValidator`.
+   - **Bloco 2 (Gerenciador de Notificações Android & PendingIntent)**: `BulletinNotificationManager` configurado para Android 8+ (API 26+) e suporte à permissão `POST_NOTIFICATIONS` (Android 13+ / API 33+), controle estrito contra duplicações por ID persistido em `SharedPreferences`, textos curtos padrão ("Confira o boletim informativo da semana") ou customizados, e redirecionamento direto via `PendingIntent` para a `MainActivity`.
+   - **Bloco 3 (Diálogos, Arquivos Estáticos e Documentação)**: Atualizados `TermsDialog.java`, `WhatAppVerifiesDialog.java`, `dialog_notice.xml`, arquivos HTML em `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`) e documentação oficial (`STATUS.md`, `README.md`) para explicar em linguagem simples aos usuários leigos a inclusão do Boletim Informativo, a política de `https://`, a não coleta/envio de APKs ou dados do usuário e o funcionamento das notificações no Android.
 
 2. **Rótulos Exatos dos Botões de Detalhes e Limpeza**:
    - Botão de detalhes técnicos ajustado para exibir exatamente `"Ver detalhes técnicos"` (quando recolhido) e `"Ocultar detalhes técnicos"` (quando expandido).
@@ -45,9 +50,9 @@
    - Atualizada a `dialog_notice.xml` para incluir `tvNoticeLink`. A função `extractFirstValidHttpsUrl` detecta exclusivamente URLs `https://` válidas na mensagem e exibe o link clicável abaixo do texto.
    - Ao tocar no link, dispara `Intent.ACTION_VIEW` permitindo abertura natural no aplicativo do YouTube (para `youtube.com`/`youtu.be`) ou no navegador padrão, sem fechar nem apagar o registro de exibição da modal.
 
-9. **Atualização dos Termos & "O que o app verifica?" (`static-worker-termos/`)**:
-   - Atualizados `WhatAppVerifiesDialog.java`, `TermsDialog.java` e as páginas HTML correspondentes na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`).
-   - Registrada a data de atualização inerente (4 de dezembro de 2026) sem datas futuras ou estimativas de lançamento.
+9. **Atualização dos Termos de Serviço, Aviso Legal & "O que o app verifica?"**:
+   - Atualizados `WhatAppVerifiesDialog.java`, `TermsDialog.java`, `TermsDialogTest.java`, a documentação oficial (`docs/legal/index.html`) e todas as páginas HTML da pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`).
+   - Registrada a data de atualização de **10 de dezembro de 2026** e alinhado o conteúdo aos 4 pilares: caráter informativo/preventivo (sem substituir autoridades, canais oficiais ou orientação especializada), uso de mídias e links de terceiros (YouTube), comportamento atual de avisos e notificações (ao consultar o Worker) com transparência sobre futura evolução em tempo real, e cláusulas de isenção de garantias e limitação de responsabilidade.
 
 ---
 

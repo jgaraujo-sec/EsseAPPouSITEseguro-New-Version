@@ -1,6 +1,9 @@
 package br.com.esseappsiteeseguro.app;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -14,9 +17,14 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.text.Html;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 import android.widget.ScrollView;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -54,20 +62,22 @@ import com.google.android.material.textfield.TextInputEditText;
 import br.com.esseappsiteeseguro.app.analyzer.ApkAnalyzer;
 import br.com.esseappsiteeseguro.app.analyzer.OnlineSourcesChecker;
 import br.com.esseappsiteeseguro.app.analyzer.UrlAnalyzer;
+import br.com.esseappsiteeseguro.app.db.BulletinDatabaseHelper;
 import br.com.esseappsiteeseguro.app.dialog.TermsDialog;
 import br.com.esseappsiteeseguro.app.dialog.WhatAppVerifiesDialog;
 import br.com.esseappsiteeseguro.app.model.AnalysisResult;
 import br.com.esseappsiteeseguro.app.model.RiskLevel;
 import br.com.esseappsiteeseguro.app.model.SourceStatus;
+import br.com.esseappsiteeseguro.app.model.ThreatBulletin;
+import br.com.esseappsiteeseguro.app.util.BulletinNotificationManager;
 import br.com.esseappsiteeseguro.app.util.FileSizeUtil;
-
-import java.io.File;
-import java.util.List;
-import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import br.com.esseappsiteeseguro.app.util.ThreatBulletinSecurityValidator;
 
 public class MainActivity extends AppCompatActivity {
+
+    public static final String EXTRA_OPEN_BULLETIN = "extra_open_bulletin";
+    public static final String EXTRA_BULLETIN_ID = "extra_bulletin_id";
+    public static final String EXTRA_NOTICE_ID = "extra_notice_id";
 
     private ScrollView mainScroll;
     private TextInputEditText etUrlInput;
@@ -102,6 +112,24 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvOnlineSourcesBlock;
     private MaterialButton btnClearResult;
 
+    private MaterialCardView cardBulletinContainer;
+    private RelativeLayout layoutBulletinHeader;
+    private LinearLayout layoutBulletinBody;
+    private TextView tvBulletinTitle;
+    private MaterialButton btnBulletinClose;
+    private TextView tvBulletinSummary;
+    private MaterialButton btnBulletinToggleDetails;
+    private LinearLayout layoutBulletinDetails;
+    private ImageView ivBulletinImage;
+    private TextView tvBulletinContent;
+    private LinearLayout layoutBulletinVideo;
+    private TextView tvBulletinVideoNotice;
+    private MaterialCardView cardBulletinVideoThumbnail;
+    private View layoutVideoFallbackBg;
+    private ImageView ivBulletinVideoThumbnail;
+    private MaterialButton btnBulletinOpenVideo;
+    private MaterialButton btnBulletinAction;
+
     private MaterialButton btnOfficialCertBr;
     private MaterialButton btnOfficialConsumidorGov;
     private MaterialButton btnOfficialAnatel;
@@ -125,6 +153,17 @@ public class MainActivity extends AppCompatActivity {
             this::onApkSelected
     );
 
+    // Launcher para solicitação em tempo de execução da permissão POST_NOTIFICATIONS (Android 13+ / API 33+)
+    private final ActivityResultLauncher<String> requestNotificationPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(),
+            isGranted -> {
+                if (Boolean.TRUE.equals(isGranted)) {
+                    BulletinNotificationManager.createNotificationChannel(this);
+                    loadAndDisplayActiveBulletin();
+                }
+            }
+    );
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -142,8 +181,19 @@ public class MainActivity extends AppCompatActivity {
 
         initViews();
         setupListeners();
+        BulletinNotificationManager.createNotificationChannel(this);
+        checkAndRequestNotificationPermission();
         handleIncomingIntent(getIntent());
         fetchAppNotice();
+        loadAndDisplayActiveBulletin();
+    }
+
+    private void checkAndRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
     }
 
     @Override
@@ -169,6 +219,23 @@ public class MainActivity extends AppCompatActivity {
                     etUrlInput.setText(extractedUrl);
                     startUrlAnalysis();
                 }
+            }
+        }
+
+        if (intent.getBooleanExtra(EXTRA_OPEN_BULLETIN, false) ||
+            intent.hasExtra(EXTRA_BULLETIN_ID) ||
+            intent.hasExtra(EXTRA_NOTICE_ID)) {
+            if (cardBulletinContainer != null) {
+                cardBulletinContainer.setVisibility(View.VISIBLE);
+            }
+            if (layoutBulletinBody != null) {
+                layoutBulletinBody.setVisibility(View.VISIBLE);
+            }
+            if (btnBulletinClose != null) {
+                btnBulletinClose.setText("Fechar ✕");
+            }
+            if (mainScroll != null && cardBulletinContainer != null) {
+                mainScroll.post(() -> mainScroll.smoothScrollTo(0, cardBulletinContainer.getTop()));
             }
         }
     }
@@ -205,6 +272,24 @@ public class MainActivity extends AppCompatActivity {
         tvOfflineSourcesBlock = findViewById(R.id.tvOfflineSourcesBlock);
         tvOnlineSourcesBlock = findViewById(R.id.tvOnlineSourcesBlock);
         btnClearResult = findViewById(R.id.btnClearResult);
+
+        cardBulletinContainer = findViewById(R.id.cardBulletinContainer);
+        layoutBulletinHeader = findViewById(R.id.layoutBulletinHeader);
+        layoutBulletinBody = findViewById(R.id.layoutBulletinBody);
+        tvBulletinTitle = findViewById(R.id.tvBulletinTitle);
+        btnBulletinClose = findViewById(R.id.btnBulletinClose);
+        tvBulletinSummary = findViewById(R.id.tvBulletinSummary);
+        btnBulletinToggleDetails = findViewById(R.id.btnBulletinToggleDetails);
+        layoutBulletinDetails = findViewById(R.id.layoutBulletinDetails);
+        ivBulletinImage = findViewById(R.id.ivBulletinImage);
+        tvBulletinContent = findViewById(R.id.tvBulletinContent);
+        layoutBulletinVideo = findViewById(R.id.layoutBulletinVideo);
+        tvBulletinVideoNotice = findViewById(R.id.tvBulletinVideoNotice);
+        cardBulletinVideoThumbnail = findViewById(R.id.cardBulletinVideoThumbnail);
+        layoutVideoFallbackBg = findViewById(R.id.layoutVideoFallbackBg);
+        ivBulletinVideoThumbnail = findViewById(R.id.ivBulletinVideoThumbnail);
+        btnBulletinOpenVideo = findViewById(R.id.btnBulletinOpenVideo);
+        btnBulletinAction = findViewById(R.id.btnBulletinAction);
 
         btnOfficialCertBr = findViewById(R.id.btnOfficialCertBr);
         btnOfficialConsumidorGov = findViewById(R.id.btnOfficialConsumidorGov);
@@ -898,13 +983,99 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openExternalUrl(String urlStr) {
+        if (urlStr == null || urlStr.trim().isEmpty()) return;
+        String trimmed = urlStr.trim();
+        if (!ThreatBulletinSecurityValidator.isValidHttpsUrl(trimmed)) {
+            Toast.makeText(this, "URL externa inválida ou não suportada.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(urlStr));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Nenhum aplicativo ou navegador disponível para abrir o link.", Toast.LENGTH_SHORT).show();
+        } catch (SecurityException e) {
+            Toast.makeText(this, "Não foi possível abrir o link por restrição de segurança.", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Toast.makeText(this, "Não foi possível abrir o navegador para a URL solicitada.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Não foi possível abrir a URL solicitada.", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void loadHttpsImageToImageView(String imageUrl, ImageView imageView) {
+        if (imageView == null) return;
+        if (imageUrl == null || !ThreatBulletinSecurityValidator.isValidHttpsUrl(imageUrl)) {
+            imageView.setVisibility(View.GONE);
+            return;
+        }
+
+        executor.execute(() -> {
+            try {
+                URL url = new URL(imageUrl.trim());
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setUseCaches(true);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                int responseCode = conn.getResponseCode();
+                if (responseCode == 200) {
+                    try (InputStream is = conn.getInputStream()) {
+                        Bitmap bitmap = BitmapFactory.decodeStream(is);
+                        if (bitmap != null) {
+                            mainHandler.post(() -> {
+                                imageView.setImageBitmap(bitmap);
+                                imageView.setVisibility(View.VISIBLE);
+                            });
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {
+                // Silenciosamente falha se houver erro ao carregar imagem
+            }
+        });
+    }
+
+    private void loadHttpsVideoThumbnailToImageView(String imageUrl, ImageView imageView, View fallbackView) {
+        if (imageView == null) return;
+        if (imageUrl == null || !ThreatBulletinSecurityValidator.isValidHttpsUrl(imageUrl)) {
+            mainHandler.post(() -> {
+                imageView.setVisibility(View.GONE);
+                if (fallbackView != null) fallbackView.setVisibility(View.VISIBLE);
+            });
+            return;
+        }
+
+        executor.execute(() -> {
+            try {
+                URL url = new URL(imageUrl.trim());
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setUseCaches(true);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                int responseCode = conn.getResponseCode();
+                if (responseCode == 200) {
+                    try (InputStream is = conn.getInputStream()) {
+                        Bitmap bitmap = BitmapFactory.decodeStream(is);
+                        if (bitmap != null) {
+                            mainHandler.post(() -> {
+                                imageView.setImageBitmap(bitmap);
+                                imageView.setVisibility(View.VISIBLE);
+                            });
+                            conn.disconnect();
+                            return;
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {
+            }
+            mainHandler.post(() -> {
+                imageView.setVisibility(View.GONE);
+                if (fallbackView != null) fallbackView.setVisibility(View.VISIBLE);
+            });
+        });
     }
 
     private String getFileNameFromUri(Uri uri) {
@@ -942,6 +1113,7 @@ public class MainActivity extends AppCompatActivity {
     public static class NoticeInfo {
         public String id;
         public boolean active;
+        public String startsAt;
         public String message;
     }
 
@@ -965,12 +1137,23 @@ public class MainActivity extends AppCompatActivity {
                 if (responseCode == 200) {
                     String jsonResponse = readNoticeStream(conn);
                     NoticeInfo notice = parseNoticeFromJson(jsonResponse);
-                    if (notice != null && notice.active && notice.message != null && !notice.message.trim().isEmpty() && notice.id != null && !notice.id.trim().isEmpty()) {
+                    boolean isScheduled = ThreatBulletinSecurityValidator.isScheduleValid(notice != null ? notice.startsAt : null, System.currentTimeMillis());
+                    if (notice != null && notice.active && isScheduled && notice.message != null && !notice.message.trim().isEmpty() && notice.id != null && !notice.id.trim().isEmpty()) {
+                        BulletinNotificationManager.postNoticeNotification(MainActivity.this, notice);
                         SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
                         boolean isDismissed = prefs.getBoolean("notice_dismissed_" + notice.id, false);
                         if (!isDismissed) {
                             mainHandler.post(() -> showNoticeDialog(notice));
                         }
+                    }
+
+                    // Tenta atualizar também boletim informativo vindo do backend se disponível
+                    ThreatBulletin remoteBulletin = ThreatBulletin.parseFromJson(jsonResponse);
+                    if (remoteBulletin != null && remoteBulletin.getId() != null && !remoteBulletin.getId().trim().isEmpty()) {
+                        BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(this);
+                        dbHelper.insertOrUpdate(remoteBulletin);
+                        BulletinNotificationManager.postBulletinNotification(MainActivity.this, remoteBulletin, true);
+                        loadAndDisplayActiveBulletin();
                     }
                 }
                 conn.disconnect();
@@ -978,6 +1161,199 @@ public class MainActivity extends AppCompatActivity {
                 // Silently ignore timeout or network error
             }
         });
+    }
+
+    private void loadAndDisplayActiveBulletin() {
+        if (cardBulletinContainer == null) return;
+
+        executor.execute(() -> {
+            try {
+                BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(this);
+                long now = System.currentTimeMillis();
+                ThreatBulletin bulletin = dbHelper.getActiveValidBulletin(now);
+
+                if (bulletin == null) {
+                    bulletin = new ThreatBulletin(
+                        "bulletin_default_2026",
+                        true,
+                        null,
+                        "Boletim Informativo",
+                        "Atenção: Golpes do Pix, chamadas falsas de bancos e links falsos pelo WhatsApp estão em alta. O app realiza verificação de links e checagem local de APK (até 250 MB) sem enviar seus arquivos.",
+                        "Recomendações importantes de segurança:\n" +
+                        "1. NUNCA compartilhe códigos SMS, senhas ou tokens recebidos por telefone.\n" +
+                        "2. Confirme o endereço completo de qualquer site bancário ou governamental antes de digitar seus dados.\n" +
+                        "3. Instale apenas aplicativos de fontes oficiais ou analise APKs locais de até 250 MB com esta ferramenta preventiva.\n\n" +
+                        "Canais e portais oficiais de utilidade pública: CERT.br (https://cert.br/) e Gov.br (https://www.gov.br/).",
+                        "Ver recomendações oficiais",
+                        "https://cert.br/",
+                        null,
+                        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                        null
+                    );
+                    dbHelper.insertOrUpdate(bulletin);
+                }
+
+                if (bulletin != null && bulletin.isValidAndActive(now)) {
+                    final ThreatBulletin activeB = bulletin;
+                    BulletinNotificationManager.postBulletinNotification(MainActivity.this, activeB, true);
+                    SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
+                    boolean isDismissed = prefs.getBoolean("bulletin_dismissed_" + activeB.getId(), false);
+                    if (!isDismissed) {
+                        mainHandler.post(() -> setupBulletinCard(activeB));
+                    } else {
+                        mainHandler.post(() -> cardBulletinContainer.setVisibility(View.GONE));
+                    }
+                } else {
+                    mainHandler.post(() -> cardBulletinContainer.setVisibility(View.GONE));
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private void setupBulletinCard(ThreatBulletin bulletin) {
+        if (bulletin == null || cardBulletinContainer == null) return;
+
+        cardBulletinContainer.setVisibility(View.VISIBLE);
+
+        // 1. Título do Boletim Informativo (Centralizado com margens laterais seguras)
+        if (tvBulletinTitle != null) {
+            tvBulletinTitle.setGravity(Gravity.CENTER);
+            tvBulletinTitle.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+            String displayTitle = bulletin.getFormattedDisplayTitle();
+            tvBulletinTitle.setText(sanitizePlaintext(displayTitle));
+        }
+
+        // 2. Resumo curto em linguagem simples
+        if (tvBulletinSummary != null) {
+            String sanitizedSummary = sanitizePlaintext(bulletin.getSummary());
+            if (sanitizedSummary != null && !sanitizedSummary.trim().isEmpty()) {
+                tvBulletinSummary.setText(sanitizedSummary);
+                tvBulletinSummary.setVisibility(View.VISIBLE);
+            } else {
+                tvBulletinSummary.setVisibility(View.GONE);
+            }
+        }
+
+        // 3. Conteúdo detalhado longo sanitizado
+        if (tvBulletinContent != null) {
+            String sanitizedContent = sanitizePlaintext(bulletin.getContent());
+            if (sanitizedContent != null && !sanitizedContent.trim().isEmpty()) {
+                tvBulletinContent.setText(sanitizedContent);
+                tvBulletinContent.setVisibility(View.VISIBLE);
+            } else {
+                tvBulletinContent.setVisibility(View.GONE);
+            }
+        }
+
+        // 4. Imagem ilustrativa opcional em https://
+        String imageUrl = bulletin.getImageUrl();
+        if (ivBulletinImage != null) {
+            if (imageUrl != null && ThreatBulletinSecurityValidator.isValidHttpsUrl(imageUrl)) {
+                ivBulletinImage.setVisibility(View.VISIBLE);
+                loadHttpsImageToImageView(imageUrl, ivBulletinImage);
+            } else {
+                ivBulletinImage.setVisibility(View.GONE);
+            }
+        }
+
+        // 5. Mídia de vídeo de plataforma autorizada (YouTube) com miniatura 16:9, fallback assíncrono e botões interativos
+        String videoUrl = bulletin.getVideoUrl();
+        String youtubeVideoId = bulletin.getYouTubeVideoId();
+        String videoThumbUrl = bulletin.getYouTubeThumbnailUrl();
+
+        boolean hasValidVideo = (videoUrl != null && ThreatBulletinSecurityValidator.isValidHttpsUrl(videoUrl) &&
+                ThreatBulletinSecurityValidator.isAuthorizedVideoPlatform(videoUrl)) ||
+                (youtubeVideoId != null && !youtubeVideoId.trim().isEmpty());
+
+        if (layoutBulletinVideo != null) {
+            if (hasValidVideo) {
+                layoutBulletinVideo.setVisibility(View.VISIBLE);
+
+                final String targetVideoUrl = (videoUrl != null && !videoUrl.trim().isEmpty())
+                        ? videoUrl
+                        : "https://www.youtube.com/watch?v=" + youtubeVideoId;
+
+                View.OnClickListener openVideoListener = v -> openExternalUrl(targetVideoUrl);
+
+                if (cardBulletinVideoThumbnail != null) {
+                    cardBulletinVideoThumbnail.setOnClickListener(openVideoListener);
+                }
+                if (ivBulletinVideoThumbnail != null) {
+                    ivBulletinVideoThumbnail.setOnClickListener(openVideoListener);
+                }
+                if (btnBulletinOpenVideo != null) {
+                    btnBulletinOpenVideo.setOnClickListener(openVideoListener);
+                }
+
+                String thumbUrlToLoad = (videoThumbUrl != null && !videoThumbUrl.trim().isEmpty())
+                        ? videoThumbUrl
+                        : ThreatBulletinSecurityValidator.getYouTubeThumbnailUrl(targetVideoUrl);
+
+                loadHttpsVideoThumbnailToImageView(thumbUrlToLoad, ivBulletinVideoThumbnail, layoutVideoFallbackBg);
+            } else {
+                layoutBulletinVideo.setVisibility(View.GONE);
+            }
+        }
+
+        // 6. Botão de Ação Principal de alto contraste com link externo HTTPS
+        if (btnBulletinAction != null) {
+            String actionUrl = bulletin.getActionUrl();
+            if (actionUrl != null && ThreatBulletinSecurityValidator.isValidHttpsUrl(actionUrl)) {
+                btnBulletinAction.setVisibility(View.VISIBLE);
+                btnBulletinAction.setText(sanitizePlaintext(bulletin.getButtonTitle()));
+                btnBulletinAction.setOnClickListener(v -> openExternalUrl(actionUrl));
+            } else {
+                btnBulletinAction.setVisibility(View.GONE);
+            }
+        }
+
+        // 7. Botão discreto para expandir/recolher detalhes internos
+        if (btnBulletinToggleDetails != null && layoutBulletinDetails != null) {
+            btnBulletinToggleDetails.setOnClickListener(v -> {
+                if (layoutBulletinDetails.getVisibility() == View.VISIBLE) {
+                    layoutBulletinDetails.setVisibility(View.GONE);
+                    btnBulletinToggleDetails.setText("Ler detalhes completos ▾");
+                } else {
+                    layoutBulletinDetails.setVisibility(View.VISIBLE);
+                    btnBulletinToggleDetails.setText("Ocultar detalhes ▲");
+                }
+            });
+        }
+
+        // Botão interativo de destaque com título centrado em "Boletim Informativo", permitindo abrir/expandir e fechar/recolher livremente
+        // sem poluir a tela nem bloquear o campo de URL ou o botão de APK.
+        Runnable toggleExpandCollapse = () -> {
+            if (layoutBulletinBody != null) {
+                if (layoutBulletinBody.getVisibility() == View.VISIBLE) {
+                    layoutBulletinBody.setVisibility(View.GONE);
+                    if (btnBulletinClose != null) {
+                        btnBulletinClose.setText("Abrir ▾");
+                    }
+                } else {
+                    layoutBulletinBody.setVisibility(View.VISIBLE);
+                    if (btnBulletinClose != null) {
+                        btnBulletinClose.setText("Fechar ✕");
+                    }
+                }
+            }
+        };
+
+        if (layoutBulletinHeader != null) {
+            layoutBulletinHeader.setOnClickListener(v -> toggleExpandCollapse.run());
+        }
+
+        if (btnBulletinClose != null) {
+            btnBulletinClose.setText(layoutBulletinBody != null && layoutBulletinBody.getVisibility() == View.VISIBLE ? "Fechar ✕" : "Abrir ▾");
+            btnBulletinClose.setOnClickListener(v -> toggleExpandCollapse.run());
+            btnBulletinClose.setOnLongClickListener(v -> {
+                SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
+                prefs.edit().putBoolean("bulletin_dismissed_" + bulletin.getId(), true).apply();
+                cardBulletinContainer.setVisibility(View.GONE);
+                Toast.makeText(this, "Boletim Informativo dispensado.", Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
     }
 
     public static NoticeInfo parseNoticeFromJson(String jsonResponse) {
@@ -998,6 +1374,7 @@ public class MainActivity extends AppCompatActivity {
             NoticeInfo notice = new NoticeInfo();
             notice.id = extractNoticeProp(noticeStr, "id");
             notice.active = isNoticePropTrue(noticeStr, "active");
+            notice.startsAt = extractNoticeProp(noticeStr, "startsAt");
             notice.message = extractNoticeProp(noticeStr, "message");
 
             return notice;
@@ -1070,17 +1447,7 @@ public class MainActivity extends AppCompatActivity {
             if (validHttpsUrl != null && !validHttpsUrl.isEmpty() && tvLink != null) {
                 tvLink.setVisibility(View.VISIBLE);
                 tvLink.setText("🔗 " + validHttpsUrl);
-                tvLink.setOnClickListener(v -> {
-                    try {
-                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(validHttpsUrl));
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(intent);
-                    } catch (ActivityNotFoundException e) {
-                        Toast.makeText(this, "Nenhum aplicativo ou navegador disponível para abrir o link.", Toast.LENGTH_SHORT).show();
-                    } catch (Exception e) {
-                        Toast.makeText(this, "Não foi possível abrir o link solicitado.", Toast.LENGTH_SHORT).show();
-                    }
-                });
+                tvLink.setOnClickListener(v -> openExternalUrl(validHttpsUrl));
             } else if (tvLink != null) {
                 tvLink.setVisibility(View.GONE);
             }

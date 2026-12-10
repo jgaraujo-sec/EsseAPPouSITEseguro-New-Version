@@ -506,6 +506,297 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- CARD DE BOLETIM INFORMATIVO DE SEGURANÇA (EXIBIDO APENAS QUANDO ATIVO E VIGENTE) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardBulletinContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/brand_primary"
+                app:strokeWidth="1.5dp"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <!-- CABEÇALHO DO BOLETIM COM TÍTULO CENTRALIZADO E BOTÃO INTERATIVO DE FECHAR/REABRIR -->
+                    <RelativeLayout
+                        android:id="@+id/layoutBulletinHeader"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:minHeight="48dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp">
+
+                        <TextView
+                            android:id="@+id/tvBulletinTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_centerInParent="true"
+                            android:layout_marginStart="44dp"
+                            android:layout_marginEnd="44dp"
+                            android:gravity="center"
+                            android:lineSpacingExtra="2dp"
+                            android:text="Boletim Informativo"
+                            android:textAlignment="center"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBulletinClose"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:minWidth="0dp"
+                            android:minHeight="40dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="Fechar ✕"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </RelativeLayout>
+
+                    <!-- CORPO INTERATIVO RECOLHÍVEL E REABRÍVEL DO BOLETIM -->
+                    <LinearLayout
+                        android:id="@+id/layoutBulletinBody"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <!-- RESUMO EM LINGUAGEM SIMPLES PARA LEIGOS -->
+                        <TextView
+                            android:id="@+id/tvBulletinSummary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:lineSpacingExtra="4dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold" />
+
+                        <!-- BOTÃO PARA EXPANDIR / RECOLHER DETALHES -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBulletinToggleDetails"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:minHeight="40dp"
+                            android:text="Ler detalhes completos ▾"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <!-- SEÇÃO DETALHADA RECOLHÍVEL DO BOLETIM -->
+                        <LinearLayout
+                            android:id="@+id/layoutBulletinDetails"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <!-- IMAGEM ILUSTRATIVA OPCIONAL COM URL HTTPS VÁLIDA -->
+                            <ImageView
+                                android:id="@+id/ivBulletinImage"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="12dp"
+                                android:adjustViewBounds="true"
+                                android:contentDescription="Imagem ilustrativa do Boletim Informativo"
+                                android:maxHeight="220dp"
+                                android:scaleType="fitCenter"
+                                android:visibility="gone" />
+
+                            <!-- CONTEÚDO LONGO SANITIZADO -->
+                            <TextView
+                                android:id="@+id/tvBulletinContent"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="12dp"
+                                android:lineSpacingExtra="3.5dp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13.5sp" />
+
+                            <!-- ÁREA DE VÍDEO DO BOLETIM (MINIATURA 16:9 ARREDONDADA COM OVERLAY DE PLAY E BOTÃO YOUTUBE) -->
+                            <LinearLayout
+                                android:id="@+id/layoutBulletinVideo"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:layout_marginBottom="12dp"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvBulletinVideoNotice"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="8dp"
+                                    android:text="🎥 Vídeo Informativo (YouTube)"
+                                    android:textColor="@color/brand_primary"
+                                    android:textSize="13.5sp"
+                                    android:textStyle="bold" />
+
+                                <!-- CARD DA MINIATURA 16:9 COM CANTOS ARREDONDADOS E ÍCONE DE REPRODUÇÃO -->
+                                <com.google.android.material.card.MaterialCardView
+                                    android:id="@+id/cardBulletinVideoThumbnail"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginBottom="10dp"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:foreground="?attr/selectableItemBackground"
+                                    app:cardCornerRadius="12dp"
+                                    app:cardElevation="2dp"
+                                    app:strokeColor="@color/card_stroke"
+                                    app:strokeWidth="1dp">
+
+                                    <FrameLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:minHeight="180dp">
+
+                                        <!-- FALLBACK CASO A MINIATURA NÃO CARREGUE OU ENQUANTO CARREGA -->
+                                        <LinearLayout
+                                            android:id="@+id/layoutVideoFallbackBg"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="match_parent"
+                                            android:minHeight="180dp"
+                                            android:background="#1E293B"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="16dp">
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:text="🎥"
+                                                android:textSize="36sp" />
+
+                                            <TextView
+                                                android:id="@+id/tvVideoFallbackText"
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="6dp"
+                                                android:gravity="center"
+                                                android:text="Assistir vídeo informativo no YouTube"
+                                                android:textColor="#FFFFFF"
+                                                android:textSize="14sp"
+                                                android:textStyle="bold" />
+                                        </LinearLayout>
+
+                                        <!-- MINIATURA CARREGADA ASSINCRONAMENTE -->
+                                        <ImageView
+                                            android:id="@+id/ivBulletinVideoThumbnail"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="180dp"
+                                            android:adjustViewBounds="true"
+                                            android:contentDescription="Miniatura do vídeo informativo no YouTube"
+                                            android:scaleType="centerCrop"
+                                            android:visibility="gone" />
+
+                                        <!-- INDICADOR CENTRALIZADO DE REPRODUÇÃO (PLAY BADGE) -->
+                                        <LinearLayout
+                                            android:id="@+id/layoutVideoPlayOverlay"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_gravity="center"
+                                            android:background="@drawable/bg_play_badge"
+                                            android:gravity="center"
+                                            android:orientation="horizontal"
+                                            android:paddingStart="16dp"
+                                            android:paddingTop="10dp"
+                                            android:paddingEnd="20dp"
+                                            android:paddingBottom="10dp">
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:text="▶ "
+                                                android:textColor="#FFFFFF"
+                                                android:textSize="16sp"
+                                                android:textStyle="bold" />
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:text="Assistir Vídeo"
+                                                android:textColor="#FFFFFF"
+                                                android:textSize="13.5sp"
+                                                android:textStyle="bold" />
+                                        </LinearLayout>
+
+                                        <!-- SELO YOUTUBE NO CANTO SUPERIOR -->
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_gravity="top|start"
+                                            android:layout_margin="10dp"
+                                            android:background="@drawable/bg_video_tag"
+                                            android:paddingStart="8dp"
+                                            android:paddingTop="3dp"
+                                            android:paddingEnd="8dp"
+                                            android:paddingBottom="3dp"
+                                            android:text="YouTube"
+                                            android:textColor="#FFFFFF"
+                                            android:textSize="11sp"
+                                            android:textStyle="bold" />
+
+                                    </FrameLayout>
+                                </com.google.android.material.card.MaterialCardView>
+
+                                <!-- BOTÃO DE ALTO CONTRASTE DE VÍDEO NO YOUTUBE -->
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnBulletinOpenVideo"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="48dp"
+                                    android:text="▶ Assistir vídeo no YouTube"
+                                    android:textColor="#FFFFFF"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="#C62828"
+                                    app:cornerRadius="10dp"
+                                    app:elevation="2dp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- BOTÃO INTERATIVO PRINCIPAL DO BOLETIM DE ALTO CONTRASTE -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBulletinAction"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:minHeight="48dp"
+                            android:text="Saiba mais"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/brand_primary"
+                            app:cornerRadius="10dp"
+                            app:elevation="2dp" />
+
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- SEÇÃO DE BOTÕES DIRETOS PARA ÓRGÃOS OFICIAIS DE DEFESA -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
