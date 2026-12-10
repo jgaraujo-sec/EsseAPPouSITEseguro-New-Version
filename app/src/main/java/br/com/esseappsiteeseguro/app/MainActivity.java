@@ -1126,8 +1126,10 @@ public class MainActivity extends AppCompatActivity {
                 URL url = new URL(backendUrlStr.trim());
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
                 conn.setUseCaches(false);
-                conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+                conn.setDefaultUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate");
                 conn.setRequestProperty("Pragma", "no-cache");
+                conn.setRequestProperty("Expires", "0");
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(5000);
@@ -1151,7 +1153,7 @@ public class MainActivity extends AppCompatActivity {
                     ThreatBulletin remoteBulletin = ThreatBulletin.parseFromJson(jsonResponse);
                     if (remoteBulletin != null && remoteBulletin.getId() != null && !remoteBulletin.getId().trim().isEmpty()) {
                         BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(this);
-                        dbHelper.insertOrUpdate(remoteBulletin);
+                        dbHelper.saveRemoteBulletin(remoteBulletin);
                         BulletinNotificationManager.postBulletinNotification(MainActivity.this, remoteBulletin, true);
                         loadAndDisplayActiveBulletin();
                     }
@@ -1198,7 +1200,8 @@ public class MainActivity extends AppCompatActivity {
                     BulletinNotificationManager.postBulletinNotification(MainActivity.this, activeB, true);
                     SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
                     boolean isDismissed = prefs.getBoolean("bulletin_dismissed_" + activeB.getId(), false);
-                    if (!isDismissed) {
+                    String dismissedSig = prefs.getString("bulletin_dismissed_sig_" + activeB.getId(), "");
+                    if (!isDismissed || !activeB.getContentSignature().equals(dismissedSig)) {
                         mainHandler.post(() -> setupBulletinCard(activeB));
                     } else {
                         mainHandler.post(() -> cardBulletinContainer.setVisibility(View.GONE));
@@ -1348,7 +1351,10 @@ public class MainActivity extends AppCompatActivity {
             btnBulletinClose.setOnClickListener(v -> toggleExpandCollapse.run());
             btnBulletinClose.setOnLongClickListener(v -> {
                 SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-                prefs.edit().putBoolean("bulletin_dismissed_" + bulletin.getId(), true).apply();
+                prefs.edit()
+                    .putBoolean("bulletin_dismissed_" + bulletin.getId(), true)
+                    .putString("bulletin_dismissed_sig_" + bulletin.getId(), bulletin.getContentSignature())
+                    .apply();
                 cardBulletinContainer.setVisibility(View.GONE);
                 Toast.makeText(this, "Boletim Informativo dispensado.", Toast.LENGTH_SHORT).show();
                 return true;

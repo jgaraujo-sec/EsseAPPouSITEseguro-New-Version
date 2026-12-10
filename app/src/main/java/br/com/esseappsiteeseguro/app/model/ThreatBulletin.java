@@ -321,6 +321,42 @@ public class ThreatBulletin {
     }
 
     /**
+     * Gera um hash SHA-256 determinístico baseado em todos os campos relevantes de conteúdo do boletim.
+     * Permite detectar qualquer alteração de título, resumo, texto, vídeos ou links, mesmo se o ID for idêntico.
+     */
+    public String getContentSignature() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(id != null ? id.trim() : "no_id").append("|");
+        sb.append(getTitle()).append("|");
+        sb.append(getSummary()).append("|");
+        sb.append(getContent()).append("|");
+        sb.append(getVideoUrl() != null ? getVideoUrl().trim() : "").append("|");
+        sb.append(getYouTubeVideoId() != null ? getYouTubeVideoId().trim() : "").append("|");
+        sb.append(getActionUrl() != null ? getActionUrl().trim() : "").append("|");
+        sb.append(getImageUrl() != null ? getImageUrl().trim() : "").append("|");
+        sb.append(getNotificationTitle() != null ? getNotificationTitle().trim() : "").append("|");
+        sb.append(getNotificationText() != null ? getNotificationText().trim() : "");
+        return computeSha256(sb.toString());
+    }
+
+    private static String computeSha256(String input) {
+        if (input == null) return "";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) hexString.append('0');
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            return String.valueOf(input.hashCode());
+        }
+    }
+
+    /**
      * Converte o objeto para JSON formatado sem dependências de stubs do Android em testes unitários.
      */
     public String toJsonString() {
@@ -367,7 +403,7 @@ public class ThreatBulletin {
     }
 
     /**
-     * Instancia um ThreatBulletin a partir de uma string JSON.
+     * Instancia um ThreatBulletin a partir de uma string JSON com suporte completo a aliases de campos.
      */
     public static ThreatBulletin parseFromJson(String jsonStr) {
         if (jsonStr == null || jsonStr.trim().isEmpty()) return null;
@@ -382,33 +418,56 @@ public class ThreatBulletin {
                         targetJson = targetJson.substring(openBrace, closeBrace + 1);
                     }
                 }
+            } else {
+                int noticeIdx = targetJson.indexOf("\"notice\"");
+                if (noticeIdx != -1) {
+                    int openBrace = targetJson.indexOf("{", noticeIdx);
+                    if (openBrace != -1) {
+                        int closeBrace = findMatchingCloseBrace(targetJson, openBrace);
+                        if (closeBrace != -1) {
+                            targetJson = targetJson.substring(openBrace, closeBrace + 1);
+                        }
+                    }
+                }
             }
 
-            String id = extractJsonProp(targetJson, "id", "bulletin_id");
-            if (id == null || id.trim().isEmpty()) return null;
+            String id = extractJsonProp(targetJson, "id", "bulletin_id", "notice_id", "alert_id");
+            String title = extractJsonProp(targetJson, "title", "headline", "heading", "bulletin_title", "subject", "header");
+            String summary = extractJsonProp(targetJson, "summary", "description", "short_description", "subtitle", "sub_title", "message");
+            String content = extractJsonProp(targetJson, "content", "body", "text", "details", "long_description", "full_text", "message", "description");
+
+            if ((id == null || id.trim().isEmpty())) {
+                if ((title != null && !title.trim().isEmpty()) ||
+                    (summary != null && !summary.trim().isEmpty()) ||
+                    (content != null && !content.trim().isEmpty())) {
+                    id = "remote_bulletin_latest";
+                } else {
+                    return null;
+                }
+            }
 
             ThreatBulletin b = new ThreatBulletin();
             b.setId(id);
             b.setActive(!isJsonPropFalse(targetJson, "active"));
             b.setStartsAt(extractJsonProp(targetJson, "startsAt", "starts_at"));
-            b.setTitle(extractJsonProp(targetJson, "title"));
-            b.setSummary(extractJsonProp(targetJson, "summary"));
-            b.setContent(extractJsonProp(targetJson, "content"));
-            b.setButtonTitle(extractJsonProp(targetJson, "buttonTitle", "button_title"));
-            b.setActionUrl(extractJsonProp(targetJson, "actionUrl", "action_url"));
-            b.setImageUrl(extractJsonProp(targetJson, "imageUrl", "image_url"));
+            b.setTitle(title);
+            b.setSummary(summary);
+            b.setContent(content);
+            b.setButtonTitle(extractJsonProp(targetJson, "buttonTitle", "button_title", "button_text", "action_title", "btn_title", "link_title", "button"));
+            b.setActionUrl(extractJsonProp(targetJson, "actionUrl", "action_url", "link", "url", "button_url", "target_url"));
+            b.setImageUrl(extractJsonProp(targetJson, "imageUrl", "image_url", "image", "banner_url", "photo_url"));
 
-            // Ler video_url, youtube_video_id e youtube_thumbnail_url com fallback automático
-            String videoUrl = extractJsonProp(targetJson, "video_url", "videoUrl");
-            String ytid = extractJsonProp(targetJson, "youtube_video_id", "youtubeVideoId", "video_id");
-            String thumbUrl = extractJsonProp(targetJson, "youtube_thumbnail_url", "youtubeThumbnailUrl", "video_thumbnail_url", "videoThumbnailUrl");
+            // Ler video_url, youtube_video_id e youtube_thumbnail_url com fallback automático e aliases
+            String videoUrl = extractJsonProp(targetJson, "video_url", "videoUrl", "video_link", "youtube_url", "youtubeUrl", "video");
+            String ytid = extractJsonProp(targetJson, "youtube_video_id", "youtubeVideoId", "video_id", "videoId", "youtube_id");
+            String thumbUrl = extractJsonProp(targetJson, "youtube_thumbnail_url", "youtubeThumbnailUrl", "video_thumbnail_url", "videoThumbnailUrl", "thumbnail_url", "thumbnailUrl", "thumb_url");
 
             if (videoUrl != null) b.setVideoUrl(videoUrl);
             if (ytid != null) b.setYouTubeVideoId(ytid);
             if (thumbUrl != null) b.setYouTubeThumbnailUrl(thumbUrl);
 
-            b.setNotificationTitle(extractJsonProp(targetJson, "notificationTitle", "notification_title"));
-            b.setNotificationText(extractJsonProp(targetJson, "notificationText", "notification_text"));
+            b.setNotificationTitle(extractJsonProp(targetJson, "notificationTitle", "notification_title", "notif_title"));
+            b.setNotificationText(extractJsonProp(targetJson, "notificationText", "notification_text", "notif_text", "notif_message"));
             b.setUseBulletinTextForNotification(
                     isJsonPropTrue(targetJson, "useBulletinTextForNotification", "use_bulletin_text_for_notification", "useBulletinText", "use_bulletin_text")
             );

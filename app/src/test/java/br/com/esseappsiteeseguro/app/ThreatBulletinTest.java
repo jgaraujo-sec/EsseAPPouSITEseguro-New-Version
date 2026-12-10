@@ -400,6 +400,58 @@ public class ThreatBulletinTest {
         assertEquals("https://img.youtube.com/vi/sDX_wMeZ4kg/hqdefault.jpg", roundtrip.getYouTubeThumbnailUrl());
     }
 
+    @Test
+    public void test14_ContentSignatureAndWorkerAliasesUpdateAndNotificationControl() {
+        // 1. Assinatura Determinística de Conteúdo
+        ThreatBulletin bOriginal = new ThreatBulletin();
+        bOriginal.setId("bulletin_2026_01");
+        bOriginal.setTitle("Golpe do Falso Pix");
+        bOriginal.setSummary("Aviso sobre links falsos recebidos no WhatsApp.");
+        bOriginal.setContent("Detalhes de prevenção e checagem.");
+
+        String sig1 = bOriginal.getContentSignature();
+        assertNotNull(sig1);
+        assertFalse(sig1.isEmpty());
+        assertEquals("Assinaturas de boletins idênticos devem ser iguais", sig1, bOriginal.getContentSignature());
+
+        // 2. Mudança de Conteúdo mantendo o mesmo ID -> Nova Assinatura
+        ThreatBulletin bAtualizado = new ThreatBulletin();
+        bAtualizado.setId("bulletin_2026_01"); // Mesmo ID
+        bAtualizado.setTitle("Novo Golpe do Falso Pix Atualizado"); // Título alterado
+        bAtualizado.setSummary("Aviso sobre links falsos recebidos no WhatsApp.");
+        bAtualizado.setContent("Detalhes de prevenção e checagem.");
+
+        String sig2 = bAtualizado.getContentSignature();
+        assertNotEquals("Mudança no título deve gerar nova assinatura de conteúdo", sig1, sig2);
+
+        // 3. Suporte a Aliases do JSON do Worker (headline, message, body, link, video_link)
+        String jsonWithAliases = "{\n" +
+                "  \"bulletin_id\": \"b_alias_01\",\n" +
+                "  \"headline\": \"Alerta de Segurança Bancária\",\n" +
+                "  \"message\": \"Resumo vindo do campo message\",\n" +
+                "  \"body\": \"Conteúdo detalhado vindo do campo body\",\n" +
+                "  \"link\": \"https://cert.br/\",\n" +
+                "  \"video_link\": \"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"\n" +
+                "}";
+
+        ThreatBulletin bAlias = ThreatBulletin.parseFromJson(jsonWithAliases);
+        assertNotNull("Boletim com aliases deve ser lido com sucesso", bAlias);
+        assertEquals("b_alias_01", bAlias.getId());
+        assertEquals("Alerta de Segurança Bancária", bAlias.getTitle());
+        assertEquals("Resumo vindo do campo message", bAlias.getSummary());
+        assertEquals("Conteúdo detalhado vindo do campo body", bAlias.getContent());
+        assertEquals("https://cert.br/", bAlias.getActionUrl());
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", bAlias.getVideoUrl());
+
+        // 4. Controle de Notificações por Assinatura de Conteúdo
+        NotificationSignatureTrackerSimulator tracker = new NotificationSignatureTrackerSimulator();
+        assertTrue("Primeira versão do boletim deve ser notificada", tracker.tryNotify(bOriginal));
+        assertTrue("Assinatura deve constar como notificada", tracker.isSignatureNotified(sig1));
+        assertFalse("Mesma versão sem alteração NÃO deve duplicar notificação", tracker.tryNotify(bOriginal));
+        assertTrue("Boletim com mesmo ID mas conteúdo alterado DEVE disparar nova notificação", tracker.tryNotify(bAtualizado));
+        assertTrue("Nova assinatura deve constar como notificada", tracker.isSignatureNotified(sig2));
+    }
+
     /**
      * Helper simulador dos estados da UI do card do boletim para teste isolado da lógica de visibilidade e botões.
      */
@@ -479,6 +531,27 @@ public class ThreatBulletinTest {
 
         public boolean isNotified(String id) {
             return Boolean.TRUE.equals(notifiedIds.get(id));
+        }
+    }
+
+    /**
+     * Helper simulador de controle de duplicidade por assinatura de conteúdo.
+     */
+    private static class NotificationSignatureTrackerSimulator {
+        private final Map<String, Boolean> notifiedSignatures = new HashMap<>();
+
+        public boolean tryNotify(ThreatBulletin bulletin) {
+            if (bulletin == null) return false;
+            String sig = bulletin.getContentSignature();
+            if (Boolean.TRUE.equals(notifiedSignatures.get(sig))) {
+                return false;
+            }
+            notifiedSignatures.put(sig, true);
+            return true;
+        }
+
+        public boolean isSignatureNotified(String signature) {
+            return Boolean.TRUE.equals(notifiedSignatures.get(signature));
         }
     }
 

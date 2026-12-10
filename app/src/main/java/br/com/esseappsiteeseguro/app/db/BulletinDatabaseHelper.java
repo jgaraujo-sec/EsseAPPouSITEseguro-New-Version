@@ -106,12 +106,28 @@ public class BulletinDatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Retorna todos os boletins armazenados no banco local.
+     * Salva um boletim remoto atualizado vindo do Worker, removendo fallbacks padrão antigos
+     * para garantir a substituição e atualização imediata do cache local.
+     */
+    public long saveRemoteBulletin(ThreatBulletin remoteBulletin) {
+        if (remoteBulletin == null || remoteBulletin.getId() == null || remoteBulletin.getId().trim().isEmpty()) {
+            return -1;
+        }
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            db.delete(TABLE_BULLETINS, COLUMN_ID + " LIKE 'bulletin_default_%'", null);
+        } catch (Exception ignored) {
+        }
+        return insertOrUpdate(remoteBulletin);
+    }
+
+    /**
+     * Retorna todos os boletins armazenados no banco local ordenados do mais recente para o mais antigo (rowid DESC).
      */
     public List<ThreatBulletin> getAllBulletins() {
         List<ThreatBulletin> list = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        try (Cursor cursor = db.query(TABLE_BULLETINS, null, null, null, null, null, null)) {
+        try (Cursor cursor = db.query(TABLE_BULLETINS, null, null, null, null, null, "rowid DESC")) {
             if (cursor != null && cursor.moveToFirst()) {
                 do {
                     list.add(cursorToBulletin(cursor));
@@ -123,7 +139,7 @@ public class BulletinDatabaseHelper extends SQLiteOpenHelper {
     }
 
     /**
-     * Retorna o primeiro boletim ativo e com agendamento vigente no horário fornecido.
+     * Retorna o boletim ativo e com agendamento vigente mais recentemente inserido/atualizado no banco.
      */
     public ThreatBulletin getActiveValidBulletin(long currentTimeMillis) {
         List<ThreatBulletin> all = getAllBulletins();

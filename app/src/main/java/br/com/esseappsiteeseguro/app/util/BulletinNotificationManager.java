@@ -34,6 +34,7 @@ public class BulletinNotificationManager {
     private static final String PREFS_NAME = "app_prefs";
     private static final String PREF_PREFIX_BULLETIN_NOTIFIED = "bulletin_notified_";
     private static final String PREF_PREFIX_NOTICE_NOTIFIED = "notice_notified_";
+    private static final String PREF_PREFIX_BULLETIN_NOTIFIED_SIG = "bulletin_notified_sig_";
 
     /**
      * Configura o canal de notificação para Android 8.0 (API 26) ou superior.
@@ -98,6 +99,15 @@ public class BulletinNotificationManager {
     }
 
     /**
+     * Verifica se determinado hash de assinatura de conteúdo de boletim já foi notificado.
+     */
+    public static boolean isBulletinSignatureNotified(Context context, String signature) {
+        if (context == null || signature == null || signature.trim().isEmpty()) return false;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(PREF_PREFIX_BULLETIN_NOTIFIED_SIG + signature, false);
+    }
+
+    /**
      * Marca o ID do boletim ou aviso como notificado localmente em SharedPreferences.
      */
     public static void markAsNotified(Context context, String id) {
@@ -107,8 +117,17 @@ public class BulletinNotificationManager {
     }
 
     /**
+     * Marca a assinatura exata de conteúdo do boletim como notificada localmente.
+     */
+    public static void markBulletinSignatureNotified(Context context, String signature) {
+        if (context == null || signature == null || signature.trim().isEmpty()) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean(PREF_PREFIX_BULLETIN_NOTIFIED_SIG + signature, true).apply();
+    }
+
+    /**
      * Dispara notificação na barra do Android para o Boletim Informativo se ativo, vigente,
-     * não notificado anteriormente e com permissão POST_NOTIFICATIONS concedida.
+     * com nova assinatura de conteúdo (evitando duplicatas se inalterado) e com permissão POST_NOTIFICATIONS concedida.
      */
     public static boolean postBulletinNotification(Context context, ThreatBulletin bulletin, boolean preferShortMode) {
         if (context == null || bulletin == null) return false;
@@ -121,7 +140,8 @@ public class BulletinNotificationManager {
         String id = bulletin.getId();
         if (id == null || id.trim().isEmpty()) return false;
 
-        if (isAlreadyNotified(context, id)) {
+        String signature = bulletin.getContentSignature();
+        if (isBulletinSignatureNotified(context, signature)) {
             return false;
         }
 
@@ -152,7 +172,7 @@ public class BulletinNotificationManager {
             pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
 
-        int notificationId = Math.abs(id.hashCode());
+        int notificationId = Math.abs(signature.hashCode());
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 context,
                 notificationId,
@@ -172,6 +192,7 @@ public class BulletinNotificationManager {
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build());
             markAsNotified(context, id);
+            markBulletinSignatureNotified(context, signature);
             return true;
         } catch (SecurityException ignored) {
             return false;
