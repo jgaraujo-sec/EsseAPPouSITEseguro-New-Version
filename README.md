@@ -75,13 +75,14 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
   - Esclarece formalmente o caráter **preventivo, informativo e heurístico** do aplicativo.
   - Divulga a possibilidade de **falsos positivos e falsos negativos** e informa que o aplicativo **não substitui antivírus completo, proteções nativas do sistema operacional, perícia técnica ou os canais oficiais**.
   - Confirma o processamento local de APKs até 250 MB, sem envio de binário, sem reputação online para APK nesta fase, e com o recurso "Compartilhar" enviando apenas o resumo legível em texto sem anexar arquivo APK.
-  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` para upload no Worker `esseappsiteeseguro-termos` no Cloudflare, atualizando apenas a data (4 de dezembro de 2026) e omitindo data de publicação.
+  - Informa a abertura externa de links `https://` presentes em avisos do servidor (no aplicativo do YouTube ou navegador padrão) por iniciativa do usuário.
+  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) para upload no Worker `esseappsiteeseguro-termos` no Cloudflare, mantendo apenas datas de atualização inerentes (4 de dezembro de 2026).
 
 ---
 
 ### 🧪 5. Suíte de Testes Unitários de Borda e Validação
 - **84 Testes Unitários Aprovados (`84 passed, 0 failed`)**:
-  - Cobertura completa de casos extremos: travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting e preservação de `View.GONE`.
+  - Cobertura completa de casos extremos: travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting, mitigação de falsos positivos em shaders `*.sh`, botões de detalhes e limpeza, modal de avisos com links `https://` e preservação de estado da interface.
 
 ---
 

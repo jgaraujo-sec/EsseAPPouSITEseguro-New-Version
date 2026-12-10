@@ -248,6 +248,41 @@ public class UrlAnalyzer {
         return authority.contains("@");
     }
 
+    public static String extractRootDomain(String hostWithoutWww) {
+        if (hostWithoutWww == null || hostWithoutWww.isEmpty()) return "";
+        String lower = hostWithoutWww.toLowerCase(Locale.US);
+        String[] parts = lower.split("\\.");
+        if (parts.length <= 2) return lower;
+
+        boolean isDoubleTld = false;
+        if (parts.length >= 3) {
+            String lastTwo = parts[parts.length - 2] + "." + parts[parts.length - 1];
+            if (DOUBLE_TLDS.contains(lastTwo)) {
+                isDoubleTld = true;
+            }
+        }
+
+        int rootIndex = isDoubleTld ? parts.length - 3 : parts.length - 2;
+        if (rootIndex < 0) return lower;
+
+        StringBuilder rootSb = new StringBuilder();
+        for (int i = rootIndex; i < parts.length; i++) {
+            if (rootSb.length() > 0) rootSb.append(".");
+            rootSb.append(parts[i]);
+        }
+        return rootSb.toString();
+    }
+
+    public static String extractSubdomain(String hostWithoutWww) {
+        String root = extractRootDomain(hostWithoutWww);
+        if (root.isEmpty() || root.equalsIgnoreCase(hostWithoutWww)) return "";
+        String lower = hostWithoutWww.toLowerCase(Locale.US);
+        if (lower.endsWith("." + root)) {
+            return lower.substring(0, lower.length() - root.length() - 1);
+        }
+        return "";
+    }
+
     /**
      * Analisa a URL ou domínio fornecido aplicando heurísticas conservadoras anti-falso positivo.
      */
@@ -271,6 +306,15 @@ public class UrlAnalyzer {
         String normalizedDomain = hostWithoutWww.isEmpty() ? host : hostWithoutWww;
         result.setNormalizedDomain(normalizedDomain);
 
+        String rootDomain = extractRootDomain(hostWithoutWww);
+        String subdomain = extractSubdomain(hostWithoutWww);
+
+        if (!subdomain.isEmpty()) {
+            result.addTechnicalEvidence("ESTRUTURA DE DOMÍNIO: Domínio principal '" + rootDomain + "' | Subdomínio '" + subdomain + "'.");
+        } else {
+            result.addTechnicalEvidence("DOMÍNIO PRINCIPAL: " + rootDomain);
+        }
+
         boolean isOfficial = isOfficialDomainOrSubdomain(hostWithoutWww);
 
         // 1. Indicadores Léxicos e Visuais
@@ -292,13 +336,13 @@ public class UrlAnalyzer {
 
         // Registro de Indicadores Técnicos
         if (hasPunycode) {
-            result.addTechnicalEvidence("INDICADOR TÉCNICO: PUNYCODE_DOMAIN - Domínio contém Punycode (xn--), indicando risco de imitação/IDN spoofing.");
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: PUNYCODE_DOMAIN - Domínio contém caracteres Punycode (xn--), técnica de homógrafos usada para disfarçar o endereço com letras de outros alfabetos.");
         }
         if (hasDirectIp) {
             result.addTechnicalEvidence("INDICADOR TÉCNICO: LITERAL_IP_HOST - O host é um endereço IP direto numérico literal (" + host + ") em vez de um nome de domínio.");
         }
         if (hasAtInUrl) {
-            result.addTechnicalEvidence("INDICADOR TÉCNICO: AT_IN_URL - Presença do caractere '@' na autoridade da URL (mascaramento de destino ou credenciais).");
+            result.addTechnicalEvidence("INDICADOR TÉCNICO: AT_IN_URL - Presença do caractere '@' na autoridade da URL (mascaramento de destino/credenciais). Em navegadores, o texto antes do '@' é tratado como credencial, enquanto o destino real é o que vem DEPOIS do '@'.");
         }
         if (hasShortener) {
             result.addTechnicalEvidence("INDICADOR TÉCNICO: URL_SHORTENER - O host pertence a um serviço de encurtamento de URL (" + hostWithoutWww + ") que oculta o destino.");
@@ -417,7 +461,9 @@ public class UrlAnalyzer {
             result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
             result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
             result.setExplanationBody("VERIFICAÇÃO OK: Não foram encontrados indícios técnicos de golpes, imitações, malwares ou conteúdo adulto nas análises do domínio.");
-            if (result.getTechnicalEvidences().isEmpty()) {
+            if (!subdomain.isEmpty()) {
+                result.addTechnicalEvidence("VERIFICAÇÃO PREVENTIVA DE SUBDOMÍNIO: O endereço utiliza o subdomínio '" + subdomain + "' no domínio raiz '" + rootDomain + "'. A consulta técnica atual está limpa/válida e o HTTPS está ativo, mas a análise tem caráter preventivo e não substitui a conferência da fonte/canal oficial antes de informar dados sensíveis, senhas ou pagamentos.");
+            } else if (result.getTechnicalEvidences().isEmpty()) {
                 result.addTechnicalEvidence("Domínio acessível, com estrutura normal e ausência de padrões suspeitos conhecidos.");
             }
         }

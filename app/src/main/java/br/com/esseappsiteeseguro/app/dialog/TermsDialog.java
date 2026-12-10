@@ -26,6 +26,7 @@ public class TermsDialog {
             "• Sem Interferência Indevida: As checagens técnicas operam sem promessa de infalibilidade e sem realizar qualquer interferência indevida em sistemas, servidores ou serviços de terceiros.\n\n" +
             "4. RESPONSABILIDADE DO USUÁRIO E CONFIRMAÇÃO OFICIAL\n" +
             "• Responsabilidade do Usuário: A decisão e responsabilidade final ao abrir links, navegar em sites ou instalar aplicativos pertencem exclusivamente ao usuário.\n" +
+            "• Links em Avisos Informativos do Servidor: Links https:// exibidos em janelas modais de aviso único informativo do servidor abrem fora do aplicativo (no app do YouTube ou no navegador padrão do dispositivo) exclusivamente por iniciativa do usuário, sujeitos aos termos de serviço e políticas de privacidade dos serviços externos correspondentes.\n" +
             "• Confirmação em Canais Oficiais: Recomendamos sempre a confirmação prévia de operações, cobranças ou envio de dados sensíveis diretamente pelos canais oficiais de atendimento das instituições (como CERT.br, Anatel, Banco Central, Consumidor.gov.br e Polícia Federal).\n\n" +
             "5. PRIVACIDADE E TRATAMENTO DE DADOS\n" +
             "• Sem Cadastro de Usuários: O aplicativo não exige criação de conta, formulários de cadastro ou login.\n" +

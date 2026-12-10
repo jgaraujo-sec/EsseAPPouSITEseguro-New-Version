@@ -31,13 +31,32 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/tvNoticeMessage"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:lineSpacingExtra="4dp"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvNoticeMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp" />
+
+            <!-- LINK CLICÁVEL ABAIXO DO TEXTO DO AVISO (EXIBIDO APENAS SE HOUVER URL HTTPS VÁLIDA) -->
+            <TextView
+                android:id="@+id/tvNoticeLink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/ic_shield_bg"
+                android:padding="12dp"
+                android:textColor="@color/brand_primary"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
     </ScrollView>
 
     <!-- BOTÃO PARA FECHAR / ENTENDI -->

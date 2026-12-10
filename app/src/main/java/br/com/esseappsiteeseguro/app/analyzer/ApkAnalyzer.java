@@ -526,8 +526,17 @@ public class ApkAnalyzer {
 
                 // Scripts e binários (.sh, .elf, .jar, .py, .lua, .exe)
                 if (nameLower.endsWith(".sh") || nameLower.endsWith(".elf") || (nameLower.endsWith(".jar") && !nameLower.startsWith("meta-inf/")) || nameLower.endsWith(".py") || nameLower.endsWith(".lua") || nameLower.endsWith(".exe")) {
-                    embeddedScriptCount++;
-                    result.addTechnicalEvidence("ARQUIVO EXECUTÁVEL/SCRIPT EMBUTIDO: Encontrado script ou executável ('" + name + "') em pasta interna do app.");
+                    boolean isGraphicShaderOrEffect = nameLower.endsWith(".sh") && (
+                            nameLower.contains("shader") || nameLower.contains("glsl") || nameLower.contains("assets/shaders/") ||
+                            nameLower.contains("res/raw/") || nameLower.contains("effects/") || nameLower.contains("graphics/") ||
+                            nameLower.contains("vulkan") || nameLower.contains("opengl") || nameLower.contains("materials/")
+                    );
+                    if (isGraphicShaderOrEffect) {
+                        result.addTechnicalEvidence("RECURSO GRÁFICO INTERNO: Shader/efeito gráfico ('" + name + "') identificado em pasta de recursos visuais.");
+                    } else {
+                        embeddedScriptCount++;
+                        result.addTechnicalEvidence("ARQUIVO EXECUTÁVEL/SCRIPT EMBUTIDO: Encontrado script ou executável ('" + name + "') em pasta interna do app.");
+                    }
                 }
 
                 // Bibliotecas nativas (.so) e Arquiteturas
@@ -1296,6 +1305,18 @@ public class ApkAnalyzer {
 
         if (hasAccessibility || hasOverlay || hasReceiveSms || hasReadSms || hasNotificationListener || hasQueryAll || hasRequestInstall || hasDeviceAdmin) {
             tracker.setHasSensitivePermissions(true);
+            if (hasAccessibility) {
+                result.addTechnicalEvidence("EXPLICAÇÃO DE PERMISSÃO SENSÍVEL (Acessibilidade): A permissão de Acessibilidade permite ao aplicativo ler textos e informações na tela, capturar senhas digitadas e realizar ações automáticas no celular.");
+            }
+            if (hasOverlay) {
+                result.addTechnicalEvidence("EXPLICAÇÃO DE PERMISSÃO SENSÍVEL (Sobreposição de Tela): A permissão de Sobreposição de Tela permite desenhar janelas ou telas falsas por cima de outros aplicativos para tentar capturar dados.");
+            }
+            if (hasRequestInstall) {
+                result.addTechnicalEvidence("EXPLICAÇÃO DE PERMISSÃO SENSÍVEL (Instalar Pacotes Desconhecidos): A permissão de Instalar Pacotes Desconhecidos permite baixar e solicitar a instalação de outros aplicativos fora da loja oficial Google Play.");
+            }
+            if (hasReceiveSms || hasReadSms || hasSendSms) {
+                result.addTechnicalEvidence("EXPLICAÇÃO DE PERMISSÃO SENSÍVEL (SMS): A permissão de SMS permite ler ou enviar mensagens de texto, incluindo códigos de verificação de segurança (OTP/2FA) recebidos de bancos ou serviços.");
+            }
         }
 
         boolean isCertKnown = tracker.isCertValidAndKnownIssuer();

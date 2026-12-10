@@ -113,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
 
     private AnalysisResult lastResult;
     private long currentAnalysisId = 0L;
+    private long lastDisplayedRequestId = 0L;
     private long lastShareClickTime = 0L;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -239,10 +240,10 @@ public class MainActivity extends AppCompatActivity {
                 if (layoutTechnicalDetails != null) {
                     if (layoutTechnicalDetails.getVisibility() == View.VISIBLE) {
                         layoutTechnicalDetails.setVisibility(View.GONE);
-                        btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
+                        btnToggleTechnicalDetails.setText("Ver detalhes técnicos");
                     } else {
                         layoutTechnicalDetails.setVisibility(View.VISIBLE);
-                        btnToggleTechnicalDetails.setText("Ocultar detalhes técnicos (para especialistas)");
+                        btnToggleTechnicalDetails.setText("Ocultar detalhes técnicos");
                     }
                 }
             });
@@ -257,11 +258,17 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (btnClearResult != null) {
-            btnClearResult.setOnClickListener(v -> clearResultAndAlerts());
+            btnClearResult.setOnClickListener(v -> {
+                if (etUrlInput != null) etUrlInput.setText("");
+                clearResultAndAlerts();
+            });
         }
 
         if (btnClearSizeBlocked != null) {
-            btnClearSizeBlocked.setOnClickListener(v -> clearResultAndAlerts());
+            btnClearSizeBlocked.setOnClickListener(v -> {
+                if (etUrlInput != null) etUrlInput.setText("");
+                clearResultAndAlerts();
+            });
         }
 
         // Links diretos para órgãos oficiais (URLs oficiais ativas)
@@ -576,9 +583,12 @@ public class MainActivity extends AppCompatActivity {
         // Preenche a seção de Detalhes Técnicos organizada em 3 grupos
         populateTechnicalGroups(result);
 
-        // Rola suavemente até o cartão de resultado
-        if (mainScroll != null && cardResultContainer != null) {
-            mainScroll.post(() -> mainScroll.smoothScrollTo(0, cardResultContainer.getTop()));
+        // Rola suavemente até o cartão de resultado apenas na primeira exibição da análise (evitando saltos durante atualizações assíncronas)
+        if (lastDisplayedRequestId != currentAnalysisId) {
+            lastDisplayedRequestId = currentAnalysisId;
+            if (mainScroll != null && cardResultContainer != null) {
+                mainScroll.post(() -> mainScroll.smoothScrollTo(0, cardResultContainer.getTop()));
+            }
         }
     }
 
@@ -740,30 +750,48 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Monta o resumo textual legível do diagnóstico para ser reutilizado tanto no botão "Copiar diagnóstico" quanto no botão "Compartilhar resultado".
+     * Sanitização unificada de texto simples (text/plain) para remover caracteres de controle invisíveis/não imprimíveis,
+     * preservando quebras de linha e espaços normais.
+     */
+    public static String sanitizePlaintext(String input) {
+        if (input == null || input.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c == '\n' || c == '\r' || c == '\t' || (c >= 32 && c != 127 && c != 0xFEFF && (c < 0x200B || c > 0x200D))) {
+                sb.append(c);
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    /**
+     * Monta o resumo humano e objetivo do diagnóstico para ser reutilizado tanto em "Copiar diagnóstico" quanto em "Compartilhar resultado".
      */
     private String getDiagnosticSummaryText() {
         if (lastResult == null) return null;
 
         StringBuilder sb = new StringBuilder();
         sb.append("=== ESSE APP OU SITE É SEGURO? - DIAGNÓSTICO ===\n");
-        sb.append("Alvo: ").append(lastResult.getTargetName()).append("\n");
-        sb.append("Alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
+        sb.append("• Alvo analisado: ").append(lastResult.getTargetName()).append("\n");
+        sb.append("• Nível de alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
 
         switch (lastResult.getRiskLevel()) {
             case RED:
-                sb.append("Veredito: Perigo: este site ou aplicativo tem sinais fortes de golpe. Não abra, não instale e não informe dados.\n");
+                sb.append("• Motivo principal: PERIGO DE GOLPE - Foram encontrados sinais fortes de risco ou fraude. NÃO abra este site, NÃO instale o aplicativo e NÃO informe senhas ou dados bancários.\n");
                 break;
             case YELLOW:
-                sb.append("Veredito: Atenção: não foi possível confirmar que é seguro, ou este arquivo pede permissões sensíveis. Desconfie.\n");
+                sb.append("• Motivo principal: ATENÇÃO E CUIDADO - Não foi possível confirmar segurança total ou este recurso pede permissões sensíveis. Desconfie e confirme no canal oficial.\n");
                 break;
             case GREEN:
             default:
-                sb.append("Veredito: Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial.\n");
+                sb.append("• Motivo principal: PARECE SEGURO AGORA - Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Confirme o endereço antes de digitar dados.\n");
                 break;
         }
 
-        sb.append("\nOrientação: ").append(lastResult.getExplanationBody()).append("\n\n");
+        if (lastResult.getExplanationBody() != null && !lastResult.getExplanationBody().isEmpty()) {
+            sb.append("\nOrientação prática: ").append(lastResult.getExplanationBody()).append("\n\n");
+        }
 
         if (tvEvidencesNetworkDns != null && tvEvidencesNetworkDns.getText() != null && tvEvidencesNetworkDns.getText().length() > 0) {
             sb.append("--- REDE E DNS ---\n").append(tvEvidencesNetworkDns.getText()).append("\n\n");
@@ -776,7 +804,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         sb.append("Gerado pelo aplicativo Esse APP ou Site é seguro?.");
-        return sb.toString();
+        return sanitizePlaintext(sb.toString());
     }
 
     /**
@@ -853,7 +881,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (layoutTechnicalDetails != null) layoutTechnicalDetails.setVisibility(View.GONE);
         if (btnToggleTechnicalDetails != null) {
-            btnToggleTechnicalDetails.setText("Ver detalhes técnicos (para especialistas)");
+            btnToggleTechnicalDetails.setText("Ver detalhes técnicos");
         }
     }
 
@@ -1030,11 +1058,32 @@ public class MainActivity extends AppCompatActivity {
 
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_notice, null);
         TextView tvMessage = dialogView.findViewById(R.id.tvNoticeMessage);
+        TextView tvLink = dialogView.findViewById(R.id.tvNoticeLink);
         MaterialButton btnDismiss = dialogView.findViewById(R.id.btnNoticeDismiss);
 
         if (tvMessage != null && notice.message != null) {
             String formattedMessage = notice.message.replace("\\n", "\n");
             tvMessage.setText(formattedMessage);
+
+            // Detecta exclusivamente URLs https:// válidas presentes na mensagem (como links do YouTube ou páginas oficiais)
+            String validHttpsUrl = extractFirstValidHttpsUrl(formattedMessage);
+            if (validHttpsUrl != null && !validHttpsUrl.isEmpty() && tvLink != null) {
+                tvLink.setVisibility(View.VISIBLE);
+                tvLink.setText("🔗 " + validHttpsUrl);
+                tvLink.setOnClickListener(v -> {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(validHttpsUrl));
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(this, "Nenhum aplicativo ou navegador disponível para abrir o link.", Toast.LENGTH_SHORT).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Não foi possível abrir o link solicitado.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } else if (tvLink != null) {
+                tvLink.setVisibility(View.GONE);
+            }
         }
 
         AlertDialog dialog = new AlertDialog.Builder(this)
@@ -1056,4 +1105,21 @@ public class MainActivity extends AppCompatActivity {
 
         dialog.show();
     }
+
+    /**
+     * Extrai exclusivamente a primeira URL https:// válida com host de domínio de texto (evitando IPs, versões ou caminhos internos).
+     */
+    public static String extractFirstValidHttpsUrl(String text) {
+        if (text == null || text.trim().isEmpty()) return null;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(?::\\d+)?(?:/[^\\s<>]*)?", java.util.regex.Pattern.CASE_INSENSITIVE);
+        java.util.regex.Matcher matcher = pattern.matcher(text);
+        if (matcher.find()) {
+            String found = matcher.group();
+            while (found.endsWith(".") || found.endsWith(",") || found.endsWith("!") || found.endsWith("?") || found.endsWith(")") || found.endsWith("]")) {
+                found = found.substring(0, found.length() - 1);
+            }
+            return found;
+        }
+        return null;
+        }
 }
