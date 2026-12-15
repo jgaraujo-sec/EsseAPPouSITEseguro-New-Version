@@ -494,12 +494,15 @@ public class ThreatBulletin {
         if (jsonStr == null || keys == null) return null;
         for (String key : keys) {
             if (key == null) continue;
-            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
             java.util.regex.Matcher matcher = pattern.matcher(jsonStr);
             if (matcher.find()) {
                 String val = matcher.group(1);
-                if (val != null && !val.trim().isEmpty()) {
-                    return val;
+                if (val != null) {
+                    val = val.replace("\\\"", "\"").replace("\\/", "/").replace("\\n", "\n").replace("\\r", "").replace("\\\\", "\\").trim();
+                    if (!val.isEmpty()) {
+                        return val;
+                    }
                 }
             }
         }

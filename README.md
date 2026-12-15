@@ -85,17 +85,17 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 ---
 
 ### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Arquivos Estáticos do Worker
-- **Termos de Serviço & Privacidade Sincronizados (10 de dezembro de 2026)**:
+- **Termos de Serviço & Privacidade Sincronizados (15 de dezembro de 2026)**:
   - Esclarece formalmente o caráter **informativo, educativo, preventivo e heurístico** do aplicativo, sem substituir canais oficiais, autoridades (CERT.br, Anatel, Banco Central, Consumidor.gov.br, Polícia Federal) ou orientação jurídica/técnica especializada.
   - Alinha o uso de mídias e links de terceiros (como o **YouTube**), cujas políticas, termos e disponibilidade pertencem aos respectivos serviços externos.
-  - Descreve fielmente o comportamento atual de avisos e notificações (exibição/disparo ao consultar o Worker e processar o boletim ativo), deixando claro a **ausência de monitoramento contínuo em tempo real na versão atual** e reservando a transparência sobre futura evolução de notificações em tempo real.
+  - Descreve o funcionamento de notificações de boletins em tempo real via FCM (mesmo com o aplicativo fechado) com reforço em segundo plano via WorkManager, controle por hash SHA-256 e reset de dispensado, esclarecendo a ausência de rastreamento de navegação em segundo plano.
   - Reafirma cláusulas claras de **isenção de garantias absolutas e limitação de responsabilidade** por uso indevido pelo usuário ou por conteúdos/sites de terceiros.
-  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de atualização de **10 de dezembro de 2026**.
+  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de vigência atualizada para **15 de dezembro de 2026** nos Termos de Serviço.
 
 ---
 
 ### 🧪 6. Suíte de Testes Unitários de Borda e Validação
-- **96 Testes Unitários Aprovados (`96 passed, 0 failed, 0 skipped`)**:
+- **111 Testes Unitários Aprovados (`111 passed, 0 failed, 0 skipped`)**:
   - Cobertura completa: agendamento por data/hora (`startsAt`), validação estrita de URLs `https://` e mídias de vídeo, sanitização unificada `sanitizePlaintext()`, serialização JSON do modelo `ThreatBulletin`, controle de estados de UI do card (abrir/recolher/dispensar), flexibilidade e deduplicação de notificações por ID, contrato de redirecionamento `PendingIntent`, travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting, mitigação de falsos positivos em shaders `*.sh`, botões de detalhes e limpeza, diálogos internos (`TermsDialog`, `WhatAppVerifiesDialog`) e modal de avisos.
 
 ---

@@ -66,6 +66,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Serviço de Notificações em Tempo Real / Segundo Plano do Firebase Cloud Messaging -->
+        <service
+            android:name=".service.BulletinFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="bulletin_notification_channel" />
     </application>
 
 </manifest>

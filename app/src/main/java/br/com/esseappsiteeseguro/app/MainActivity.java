@@ -70,8 +70,10 @@ import br.com.esseappsiteeseguro.app.model.RiskLevel;
 import br.com.esseappsiteeseguro.app.model.SourceStatus;
 import br.com.esseappsiteeseguro.app.model.ThreatBulletin;
 import br.com.esseappsiteeseguro.app.util.BulletinNotificationManager;
+import br.com.esseappsiteeseguro.app.util.BulletinSyncManager;
 import br.com.esseappsiteeseguro.app.util.FileSizeUtil;
 import br.com.esseappsiteeseguro.app.util.ThreatBulletinSecurityValidator;
+import br.com.esseappsiteeseguro.app.worker.BulletinWorkScheduler;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -97,6 +99,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvAlertBannerTitle;
     private TextView tvAlertBannerSubtitle;
     private TextView tvExplanationText;
+    private TextView tvAdPollutionObservation;
 
     private MaterialButton btnCopyDiagnostic;
     private MaterialButton btnShareDiagnostic;
@@ -184,6 +187,9 @@ public class MainActivity extends AppCompatActivity {
         BulletinNotificationManager.createNotificationChannel(this);
         checkAndRequestNotificationPermission();
         handleIncomingIntent(getIntent());
+        BulletinWorkScheduler.schedulePeriodicCheck(this);
+        BulletinSyncManager.setOnBulletinUpdatedListener(() -> mainHandler.post(this::loadAndDisplayActiveBulletin));
+        BulletinSyncManager.init(this);
         fetchAppNotice();
         loadAndDisplayActiveBulletin();
     }
@@ -258,6 +264,7 @@ public class MainActivity extends AppCompatActivity {
         tvAlertBannerTitle = findViewById(R.id.tvAlertBannerTitle);
         tvAlertBannerSubtitle = findViewById(R.id.tvAlertBannerSubtitle);
         tvExplanationText = findViewById(R.id.tvExplanationText);
+        tvAdPollutionObservation = findViewById(R.id.tvAdPollutionObservation);
 
         btnCopyDiagnostic = findViewById(R.id.btnCopyDiagnostic);
         btnShareDiagnostic = findViewById(R.id.btnShareDiagnostic);
@@ -665,6 +672,15 @@ public class MainActivity extends AppCompatActivity {
             tvExplanationText.setText(result.getExplanationBody() + disclaimerNote);
         }
 
+        if (tvAdPollutionObservation != null) {
+            if (result.hasAdPollutionObservation()) {
+                tvAdPollutionObservation.setText(result.getAdPollutionObservation());
+                tvAdPollutionObservation.setVisibility(View.VISIBLE);
+            } else {
+                tvAdPollutionObservation.setVisibility(View.GONE);
+            }
+        }
+
         // Preenche a seção de Detalhes Técnicos organizada em 3 grupos
         populateTechnicalGroups(result);
 
@@ -729,7 +745,8 @@ public class MainActivity extends AppCompatActivity {
             repHtmlSb.append("<br>");
         }
 
-        repHtmlSb.append("<b><font color=\"#311B92\">[FONTES OFFLINE / BASES DE REFERÊNCIA]</font></b><br>");
+        repHtmlSb.append("<b><font color=\"#311B92\">[FONTES OFFLINE / BASES DE REFERÊNCIA LOCAIS]</font></b><br>");
+        repHtmlSb.append("<i>(Nota: Fontes e órgãos representam critérios locais de referência, não consulta externa ao vivo)</i><br>");
         if (result.getOfflineSources() != null && !result.getOfflineSources().isEmpty()) {
             for (SourceStatus ss : result.getOfflineSources()) {
                 repHtmlSb.append(ss.getFormattedHtmlText()).append("<br>");
@@ -861,22 +878,37 @@ public class MainActivity extends AppCompatActivity {
         sb.append("• Alvo analisado: ").append(lastResult.getTargetName()).append("\n");
         sb.append("• Nível de alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
 
+        String expTitle = lastResult.getExplanationTitle() != null ? lastResult.getExplanationTitle().toUpperCase(Locale.US) : "";
         switch (lastResult.getRiskLevel()) {
             case RED:
-                sb.append("• Motivo principal: PERIGO DE GOLPE - Foram encontrados sinais fortes de risco ou fraude. NÃO abra este site, NÃO instale o aplicativo e NÃO informe senhas ou dados bancários.\n");
+                if (expTitle.contains("MODIFICADO") || expTitle.contains("ADULTERADO") || expTitle.contains("MOD")) {
+                    sb.append("• Motivo principal: APLICATIVO MODIFICADO (MOD) OU ADULTERADO - Foi identificada alteração estrutural, assinatura não oficial ou marca falsificada no pacote. Trata-se de app adulterado com alto risco à segurança (diferente de golpe confirmado na web).\n");
+                } else {
+                    sb.append("• Motivo principal: PERIGO DE GOLPE / GOLPE CONFIRMADO - Foram encontrados sinais fortes de fraude, phishing ou malware. NÃO abra este site/link, NÃO instale o aplicativo e NÃO informe senhas ou dados bancários.\n");
+                }
                 break;
             case YELLOW:
-                sb.append("• Motivo principal: ATENÇÃO E CUIDADO - Não foi possível confirmar segurança total ou este recurso pede permissões sensíveis. Desconfie e confirme no canal oficial.\n");
+                if (expTitle.contains("PERMISSÕES") || expTitle.contains("SENSÍVEIS")) {
+                    sb.append("• Motivo principal: PERMISSÕES SENSÍVEIS OU CONFIGURAÇÃO ATÍPICA - O aplicativo solicita permissões delicadas (sobreposição de tela, recepção de SMS, etc.). Não há confirmação de golpe ou MOD malicioso, mas exige atenção do usuário.\n");
+                } else {
+                    sb.append("• Motivo principal: ATENÇÃO E CUIDADO - Não foi possível confirmar segurança total ou este recurso exige cuidado. Desconfie e confirme no canal oficial.\n");
+                }
                 break;
             case GREEN:
             default:
-                sb.append("• Motivo principal: PARECE SEGURO AGORA - Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Confirme o endereço antes de digitar dados.\n");
+                sb.append("• Motivo principal: PARECE SEGURO AGORA - Nenhum sinal conhecido de golpe, adulteração (MOD) ou anomalia crítica foi encontrado nesta verificação preventiva.\n");
                 break;
         }
 
         if (lastResult.getExplanationBody() != null && !lastResult.getExplanationBody().isEmpty()) {
-            sb.append("\nOrientação prática: ").append(lastResult.getExplanationBody()).append("\n\n");
+            sb.append("\nOrientação prática: ").append(lastResult.getExplanationBody()).append("\n");
         }
+
+        if (lastResult.hasAdPollutionObservation()) {
+            sb.append("\n").append(lastResult.getAdPollutionObservation()).append("\n");
+        }
+
+        sb.append("\n");
 
         if (tvEvidencesNetworkDns != null && tvEvidencesNetworkDns.getText() != null && tvEvidencesNetworkDns.getText().length() > 0) {
             sb.append("--- REDE E DNS ---\n").append(tvEvidencesNetworkDns.getText()).append("\n\n");
@@ -955,6 +987,10 @@ public class MainActivity extends AppCompatActivity {
         if (tvAlertBannerTitle != null) tvAlertBannerTitle.setText("");
         if (tvAlertBannerSubtitle != null) tvAlertBannerSubtitle.setText("");
         if (tvExplanationText != null) tvExplanationText.setText("");
+        if (tvAdPollutionObservation != null) {
+            tvAdPollutionObservation.setText("");
+            tvAdPollutionObservation.setVisibility(View.GONE);
+        }
         if (tvTechnicalEvidences != null) tvTechnicalEvidences.setText("");
         if (tvOfflineSourcesBlock != null) tvOfflineSourcesBlock.setText("");
         if (tvOnlineSourcesBlock != null) tvOnlineSourcesBlock.setText("");
@@ -1107,6 +1143,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        BulletinSyncManager.setOnBulletinUpdatedListener(null);
         executor.shutdown();
     }
 
@@ -1118,50 +1155,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void fetchAppNotice() {
-        String backendUrlStr = BuildConfig.BACKEND_CHECK_URL;
-        if (backendUrlStr == null || backendUrlStr.trim().isEmpty()) return;
-
         executor.execute(() -> {
-            try {
-                URL url = new URL(backendUrlStr.trim());
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setUseCaches(false);
-                conn.setDefaultUseCaches(false);
-                conn.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate");
-                conn.setRequestProperty("Pragma", "no-cache");
-                conn.setRequestProperty("Expires", "0");
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(5000);
-                conn.setReadTimeout(5000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-
-                int responseCode = conn.getResponseCode();
-                if (responseCode == 200) {
-                    String jsonResponse = readNoticeStream(conn);
-                    NoticeInfo notice = parseNoticeFromJson(jsonResponse);
-                    boolean isScheduled = ThreatBulletinSecurityValidator.isScheduleValid(notice != null ? notice.startsAt : null, System.currentTimeMillis());
-                    if (notice != null && notice.active && isScheduled && notice.message != null && !notice.message.trim().isEmpty() && notice.id != null && !notice.id.trim().isEmpty()) {
-                        BulletinNotificationManager.postNoticeNotification(MainActivity.this, notice);
-                        SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-                        boolean isDismissed = prefs.getBoolean("notice_dismissed_" + notice.id, false);
-                        if (!isDismissed) {
-                            mainHandler.post(() -> showNoticeDialog(notice));
-                        }
-                    }
-
-                    // Tenta atualizar também boletim informativo vindo do backend se disponível
-                    ThreatBulletin remoteBulletin = ThreatBulletin.parseFromJson(jsonResponse);
-                    if (remoteBulletin != null && remoteBulletin.getId() != null && !remoteBulletin.getId().trim().isEmpty()) {
-                        BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(this);
-                        dbHelper.saveRemoteBulletin(remoteBulletin);
-                        BulletinNotificationManager.postBulletinNotification(MainActivity.this, remoteBulletin, true);
-                        loadAndDisplayActiveBulletin();
-                    }
-                }
-                conn.disconnect();
-            } catch (Exception ignored) {
-                // Silently ignore timeout or network error
-            }
+            BulletinSyncManager.performSync(MainActivity.this);
+            mainHandler.post(this::loadAndDisplayActiveBulletin);
         });
     }
 

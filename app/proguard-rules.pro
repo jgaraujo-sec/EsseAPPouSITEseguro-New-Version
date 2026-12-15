@@ -1,7 +1,11 @@
 # Rules for R8 / ProGuard - EsseAPPouSITEseguro
 
-# Preserve model classes, status types, and analysis result structures
+# Preserve model classes, status types, workers, services, db, and analysis result structures
 -keep class br.com.esseappsiteeseguro.app.model.** { *; }
+-keep class br.com.esseappsiteeseguro.app.service.** { *; }
+-keep class br.com.esseappsiteeseguro.app.worker.** { *; }
+-keep class br.com.esseappsiteeseguro.app.util.** { *; }
+-keep class br.com.esseappsiteeseguro.app.db.** { *; }
 
 # Preserve online sources checker, listeners, and analyzer classes
 -keep class br.com.esseappsiteeseguro.app.analyzer.OnlineSourcesChecker { *; }

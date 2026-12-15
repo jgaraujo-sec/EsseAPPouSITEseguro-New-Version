@@ -48,6 +48,7 @@ public class AnalysisResult {
     private String appLabel;
     private String normalizedDomain;
     private boolean isSizeBlocked;
+    private String adPollutionObservation;
 
     public AnalysisResult(String targetName, TargetType targetType) {
         this.targetName = targetName;
@@ -180,5 +181,17 @@ public class AnalysisResult {
 
     public void setAppLabel(String appLabel) {
         this.appLabel = appLabel;
+    }
+
+    public String getAdPollutionObservation() {
+        return adPollutionObservation;
+    }
+
+    public void setAdPollutionObservation(String adPollutionObservation) {
+        this.adPollutionObservation = adPollutionObservation;
+    }
+
+    public boolean hasAdPollutionObservation() {
+        return adPollutionObservation != null && !adPollutionObservation.trim().isEmpty();
     }
 }

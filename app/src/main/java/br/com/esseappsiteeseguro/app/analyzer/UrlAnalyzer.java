@@ -107,6 +107,26 @@ public class UrlAnalyzer {
     private static final Pattern IPV4_PATTERN = Pattern.compile("^(\\d{1,3}\\.){3}\\d{1,3}$");
     private static final Pattern IPV6_PATTERN = Pattern.compile("^\\[?[0-9a-fA-F:]+]?$");
 
+    /**
+     * Valida estritamente se uma string é um IP literal IPv4 válido com 4 octetos entre 0 e 255.
+     */
+    public static boolean isValidIpv4(String ip) {
+        if (ip == null || ip.trim().isEmpty()) return false;
+        String clean = ip.trim();
+        if (!IPV4_PATTERN.matcher(clean).matches()) return false;
+        String[] parts = clean.split("\\.");
+        if (parts.length != 4) return false;
+        for (String part : parts) {
+            try {
+                int val = Integer.parseInt(part);
+                if (val < 0 || val > 255) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static class ConnectivityInfo {
         public boolean exists = false;
         public boolean dnsResolved = false;
@@ -428,6 +448,14 @@ public class UrlAnalyzer {
             }
             result.setExplanationTitle("ALERTA VERMELHO: GOLPE / FRAUDE / MALWARE DETECTADO");
             result.setExplanationBody("ATENÇÃO MÁXIMA: Foram identificadas evidências concretas de engenharia social, imitação de marca, golpe financeiro ou características maliciosas combinadas. Não insira senhas, dados bancários ou códigos de verificação neste endereço.");
+        } else if (isAdult) {
+            result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
+            result.setRiskLevel(RiskLevel.YELLOW);
+            result.setExplanationTitle("ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
+            result.setExplanationBody("CATEGORIA CONTEÚDO ADULTO: O endereço analisado foi classificado na categoria de CONTEÚDO ADULTO / PORNOGRÁFICO. Esta rotulagem é restrita à natureza do conteúdo e se distingue expressamente de golpes bancários ou malwares.");
+            if (!connInfo.exists && connInfo.errorMessage != null && !connInfo.errorMessage.isEmpty()) {
+                result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
+            }
         } else if (!connInfo.exists) {
             result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
             result.setRiskLevel(RiskLevel.YELLOW);
@@ -444,18 +472,11 @@ public class UrlAnalyzer {
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
             }
         } else if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation ||
-                 hasExcessiveSubdomains || hasAbusedTld || isAdult || !connInfo.hasHttps || chainResult.redirectsToDifferentDomain) {
+                 hasExcessiveSubdomains || hasAbusedTld || !connInfo.hasHttps || chainResult.redirectsToDifferentDomain) {
 
-            if (isAdult) {
-                result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
-                result.setRiskLevel(RiskLevel.YELLOW);
-                result.setExplanationTitle("ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
-                result.setExplanationBody("CATEGORIA CONTEÚDO ADULTO: O endereço analisado foi classificado na categoria de CONTEÚDO ADULTO / PORNOGRÁFICO. Esta rotulagem é restrita à natureza do conteúdo e se distingue expressamente de golpes bancários ou malwares.");
-            } else {
-                result.setRiskLevel(RiskLevel.YELLOW);
-                result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
-                result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção (ex: encurtador de link, subdomínio atípico, ausência de HTTPS ou redirecionamentos). Confirme a fonte antes de navegar.");
-            }
+            result.setRiskLevel(RiskLevel.YELLOW);
+            result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
+            result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção (ex: encurtador de link, subdomínio atípico, ausência de HTTPS ou redirecionamentos). Confirme a fonte antes de navegar.");
         } else {
             result.setRiskLevel(RiskLevel.GREEN);
             result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
@@ -476,6 +497,8 @@ public class UrlAnalyzer {
                 result.addTechnicalEvidence("ATENÇÃO: O servidor respondeu apenas em HTTP sem SSL/TLS criptografado (HTTP " + connInfo.statusCode + ").");
             }
         }
+
+        checkAdPollution(trimmed, chainResult, result);
 
         populateOfflineSources(result);
         return result;
@@ -912,7 +935,7 @@ public class UrlAnalyzer {
 
     private static boolean isDirectIpAddress(String host) {
         if (host == null) return false;
-        return IPV4_PATTERN.matcher(host).matches() || IPV6_PATTERN.matcher(host).matches();
+        return isValidIpv4(host) || IPV6_PATTERN.matcher(host).matches();
     }
 
     private static boolean isExcessiveSubdomains(String hostWithoutWww, String[] hostParts) {
@@ -1025,35 +1048,69 @@ public class UrlAnalyzer {
         return false;
     }
 
+    private static final String[] AD_POLLUTION_PATTERNS = {
+        "doubleclick.net", "googlesyndication.com", "popads.net", "adsterra.com",
+        "exoclick.com", "juicyads.com", "propellerads.com", "ad-maven.com",
+        "clickadu.com", "popunder", "adservice", "adsystem"
+    };
+
+    public static void checkAdPollution(String rawUrl, RedirectChainResult chainResult, AnalysisResult result) {
+        if (rawUrl == null || result == null) return;
+        String lowerUrl = rawUrl.toLowerCase(Locale.US);
+        String matched = null;
+        for (String pattern : AD_POLLUTION_PATTERNS) {
+            if (lowerUrl.contains(pattern)) {
+                matched = pattern;
+                break;
+            }
+        }
+        if (matched == null && chainResult != null && chainResult.hops != null) {
+            for (String hop : chainResult.hops) {
+                String lowerHop = hop.toLowerCase(Locale.US);
+                for (String pattern : AD_POLLUTION_PATTERNS) {
+                    if (lowerHop.contains(pattern)) {
+                        matched = pattern;
+                        break;
+                    }
+                }
+                if (matched != null) break;
+            }
+        }
+        if (matched != null) {
+            result.setAdPollutionObservation("⚠️ Observação sobre anúncios: Identificada presença ou redirecionamento para rede de anúncios ou pop-ups.");
+            result.addTechnicalEvidence("POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO): Identificada infraestrutura de rede de anúncios/pop-ups ('" + matched + "').");
+        }
+    }
+
     private static void populateOfflineSources(AnalysisResult result) {
         result.addOfflineSource(new SourceStatus(
                 "CERT.br",
                 SourceStatus.StatusType.INFO,
-                "Diretrizes e recomendações oficiais de prevenção a Phishing e Engenharia Social em domínios."
+                "Critério local de referência (sem consulta externa ao vivo) para prevenção a Phishing e Engenharia Social."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Consumidor.gov.br / Senacon",
                 SourceStatus.StatusType.INFO,
-                "Base oficial do Ministério da Justiça para verificação de registros e denúncias de estelionato comercial."
+                "Critério local de referência (sem consulta externa ao vivo) para registros e denúncias de estelionato comercial."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Anatel",
                 SourceStatus.StatusType.INFO,
-                "Regulamentação de bloqueio de sites/aplicativos piratas e domínios clandestinos de telecomunicações."
+                "Critério local de referência (sem consulta externa ao vivo) para diretrizes de bloqueio de domínios ilegais."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Banco Central do Brasil (BCB)",
                 SourceStatus.StatusType.INFO,
-                "Alertas oficiais sobre golpe do resgate de valores, falsas centrais de atendimento e chaves PIX."
+                "Critério local de referência (sem consulta externa ao vivo) para alertas sobre golpe do resgate e falsas centrais."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Polícia Federal / Delegacias Cibernéticas",
                 SourceStatus.StatusType.INFO,
-                "Protocolos de identificação e registro de crimes virtuais, estelionato digital e invasão de dispositivo."
+                "Critério local de referência (sem consulta externa ao vivo) para identificação de estelionato digital e invasões."
         ));
     }
 }

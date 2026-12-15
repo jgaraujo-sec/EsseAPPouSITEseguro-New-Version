@@ -57,7 +57,28 @@ public class ApkAnalyzer {
 
     // Regex para URLs HTTP e IPs literais
     private static final Pattern HTTP_URL_PATTERN = Pattern.compile("http://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(?::\\d+)?(?:/[^\\s\"'<>{}\\\\]*)?", Pattern.CASE_INSENSITIVE);
-    private static final Pattern LITERAL_IP_PATTERN = Pattern.compile("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b");
+    private static final Pattern LITERAL_IP_PATTERN = Pattern.compile("(?<![\\d.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\d.])");
+
+    /**
+     * Valida estritamente se uma string é um IP literal IPv4 válido (4 números de 0 a 255 separados por ponto).
+     * Ignora números de versão (ex: 453.0.0.57.79) e números inválidos (ex: 453.999.999.999).
+     */
+    public static boolean isValidIpv4(String ip) {
+        if (ip == null || ip.trim().isEmpty()) return false;
+        String clean = ip.trim();
+        if (!LITERAL_IP_PATTERN.matcher(clean).matches()) return false;
+        String[] parts = clean.split("\\.");
+        if (parts.length != 4) return false;
+        for (String part : parts) {
+            try {
+                int val = Integer.parseInt(part);
+                if (val < 0 || val > 255) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     // Mapeamento de aplicativos populares conhecidos
     public static final Map<String, String> KNOWN_POPULAR_APPS = new HashMap<>();
@@ -397,19 +418,25 @@ public class ApkAnalyzer {
             // FASE 1: Análise de Combinações Tóxicas de Permissões e Abuso de APIs
             checkToxicPermissions(pi, result, tracker);
 
-            // CONSOLIDAÇÃO RÍGIDA DO NÍVEL DE RISCO (NUNCA EMITE VERDE PARA MODs, IMPOSTORES OU RISCO ELEVADO)
-            if (tracker.isModOrTampered() || tracker.getScore() >= 3) {
+            // CONSOLIDAÇÃO RÍGIDA DO NÍVEL DE RISCO (DIFERENCIA ADULTERAÇÃO/MOD, PERMISSÕES SENSÍVEIS E GOLPE CONFIRMADO)
+            if (tracker.isModOrTampered()) {
                 result.setRiskLevel(RiskLevel.RED);
                 result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
-                result.setExplanationTitle("ALERTA VERMELHO: APP MODIFICADO, IMPOSTOR OU COM AMEAÇAS GRAVES");
-                String expBody = "PERIGO: O arquivo analisado apresenta indícios graves de risco de segurança" +
+                result.setExplanationTitle("ALERTA VERMELHO: APLICATIVO MODIFICADO (MOD) OU ADULTERADO");
+                String expBody = "ADULTERAÇÃO / APP MODIFICADO (MOD): O arquivo analisado apresenta indícios de adulteração no pacote ou código" +
                         (knownAppName != null ? " imitando o aplicativo oficial " + knownAppName : "") +
-                        ". Foi identificada adulteração (MOD), falsificação de marca (impostor), cargas ocultas/domínios de golpe embutidos, assinatura inválida/debug ou combinação tóxica de permissões críticas. Aplicativos com estas características representam alto risco de roubo de senhas e dados bancários.";
+                        ". Foi identificada modificação não oficial (MOD), falsificação de marca (impostor), assinatura inválida/debug ou alteração estrutural. Importante: trata-se de um aplicativo adulterado com alto risco à segurança (diferente de um site de golpe verificado na web).";
+                result.setExplanationBody(expBody);
+            } else if (tracker.getScore() >= 3) {
+                result.setRiskLevel(RiskLevel.RED);
+                result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
+                result.setExplanationTitle("ALERTA VERMELHO: GOLPE / FRAUDE / RISCO CRÍTICO NO APK");
+                String expBody = "PERIGO / AMEAÇA CRÍTICA: O arquivo analisado contém indícios graves de risco ou fraude embutida (cargas ocultas, domínios de golpe embutidos no código ou combinação tóxica de permissões para captura de senhas).";
                 result.setExplanationBody(expBody);
             } else if (tracker.hasSensitivePermissions() || tracker.getScore() >= 1) {
                 result.setRiskLevel(RiskLevel.YELLOW);
-                result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / PERMISSÕES OU CONFIGURAÇÕES DE RISCO");
-                result.setExplanationBody("CUIDADO: O aplicativo solicita permissões sensíveis (como sobreposição de tela, recepção de SMS, instalação de pacotes ou acesso a recursos do sistema), contém URLs HTTP/IPs embutidos, carregadores dinâmicos de código ou usa targetSdk defasado. Verifique se a fonte do arquivo é estritamente confiável.");
+                result.setExplanationTitle("ALERTA AMARELO: PERMISSÕES SENSÍVEIS OU CONFIGURAÇÕES DE RISCO");
+                result.setExplanationBody("PERMISSÕES SENSÍVEIS / RISCO POTENCIAL: O aplicativo solicita permissões sensíveis (como sobreposição de tela, recepção de SMS, instalação de pacotes ou acessibilidade), possui URLs HTTP/IPs embutidos ou usa targetSdk defasado. Não há confirmação de golpe nem adulteração (MOD) grave, mas o aplicativo exige cautela do usuário.");
             } else {
                 result.setRiskLevel(RiskLevel.GREEN);
                 result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
@@ -458,6 +485,8 @@ public class ApkAnalyzer {
 
         // Coleções para FASE 3: Extração de URLs, IPs e Indicadores de Código
         Set<String> extractedHttpUrls = new LinkedHashSet<>();
+        Set<String> extractedCertUrls = new LinkedHashSet<>();
+        Set<String> extractedStandardSchemas = new LinkedHashSet<>();
         Set<String> extractedLiteralIps = new LinkedHashSet<>();
         Set<String> detectedLoaders = new LinkedHashSet<>();
         Set<String> detectedCommands = new LinkedHashSet<>();
@@ -510,11 +539,16 @@ public class ApkAnalyzer {
                     hasClassesDex = true;
                 }
 
-                // Cargas ocultas: .apk, .xapk, .apks, .aab embutidos
-                if (nameLower.endsWith(".apk") || nameLower.endsWith(".xapk") || nameLower.endsWith(".apks") || nameLower.endsWith(".aab")) {
+                // Cargas ocultas: .apk, .xapk, .apks, .aab embutidos ou arquivos compactados (.zip)
+                if (nameLower.endsWith(".apk") || nameLower.endsWith(".xapk") || nameLower.endsWith(".apks") || nameLower.endsWith(".aab") || nameLower.endsWith(".zip")) {
                     if (!"AndroidManifest.xml".equalsIgnoreCase(name)) {
-                        embeddedApkCount++;
-                        result.addTechnicalEvidence("CARGA OCULTA: Pacote de aplicativo embutido ('" + name + "') encontrado dentro do APK.");
+                        boolean hasApkStruct = entryHasApkStructure(zip, entry);
+                        if (hasApkStruct || nameLower.endsWith(".apk")) {
+                            embeddedApkCount++;
+                            result.addTechnicalEvidence("CARGA OCULTA: Pacote de aplicativo embutido (APK) ('" + name + "') encontrado dentro do arquivo.");
+                        } else {
+                            result.addTechnicalEvidence("CARGA OCULTA: Arquivo compactado (ZIP) ('" + name + "') encontrado dentro do APK.");
+                        }
                     }
                 }
 
@@ -592,7 +626,7 @@ public class ApkAnalyzer {
                         nameLower.startsWith("assets/") || nameLower.startsWith("res/xml/");
                 if (isCodeOrTextEntry && !entry.isDirectory() && entry.getSize() > 0) {
                     try (InputStream is = zip.getInputStream(entry)) {
-                        scanStreamContentForPhase3(is, extractedHttpUrls, extractedLiteralIps, detectedLoaders, detectedCommands);
+                        scanStreamContentForPhase3(is, extractedHttpUrls, extractedCertUrls, extractedStandardSchemas, extractedLiteralIps, detectedLoaders, detectedCommands);
                     } catch (Exception ignored) {
                     }
                 }
@@ -644,7 +678,11 @@ public class ApkAnalyzer {
             // FASE 3: CONSOLIDAR E CRUZAR OFFLINE AS URLS E IPS EXTRAÍDOS
             if (!extractedHttpUrls.isEmpty()) {
                 tracker.addScore(1);
-                result.addTechnicalEvidence("EXTRAÇÃO DE URLS HTTP (Sem HTTPS): Identificadas " + extractedHttpUrls.size() + " URLs HTTP sem criptografia no código/recursos do APK.");
+                int count = extractedHttpUrls.size();
+                String countMsg = (count == 1) ?
+                        "Identificado 1 endereço HTTP sem criptografia no código/recursos do APK." :
+                        "Identificados " + count + " endereços HTTP sem criptografia no código/recursos do APK.";
+                result.addTechnicalEvidence("EXTRAÇÃO DE URLS HTTP (Sem HTTPS): " + countMsg);
                 for (String url : extractedHttpUrls) {
                     String host = UrlAnalyzer.extractHost(url);
                     result.addTechnicalEvidence("  • URL HTTP: " + url);
@@ -664,9 +702,29 @@ public class ApkAnalyzer {
                 }
             }
 
+            if (!extractedCertUrls.isEmpty()) {
+                int count = extractedCertUrls.size();
+                String countMsg = (count == 1) ?
+                        "Identificado 1 endereço de infraestrutura de certificados/revogação (CRL/OCSP) separado para auditoria." :
+                        "Identificados " + count + " endereços de infraestrutura de certificados/revogação (CRL/OCSP) separados para auditoria.";
+                result.addTechnicalEvidence("INFRAESTRUTURA DE CERTIFICADOS (CRL/OCSP): " + countMsg);
+            }
+
+            if (!extractedStandardSchemas.isEmpty()) {
+                int count = extractedStandardSchemas.size();
+                String countMsg = (count == 1) ?
+                        "Identificado 1 schema padrão XML/Android (ex.: schemas.android.com, w3.org, purl.org/dc) separado de URLs de risco." :
+                        "Identificados " + count + " schemas padrão XML/Android (ex.: schemas.android.com, w3.org, purl.org/dc) separados de URLs de risco.";
+                result.addTechnicalEvidence("SCHEMAS PADRÃO DO SISTEMA: " + countMsg);
+            }
+
             if (!extractedLiteralIps.isEmpty()) {
                 tracker.addScore(1);
-                result.addTechnicalEvidence("EXTRAÇÃO DE IP LITERAL: Identificados " + extractedLiteralIps.size() + " endereços IP literais públicos no código do APK: " + extractedLiteralIps);
+                int count = extractedLiteralIps.size();
+                String countMsg = (count == 1) ?
+                        "Identificado 1 endereço IP literal público no código do APK: " :
+                        "Identificados " + count + " endereços IP literais públicos no código do APK: ";
+                result.addTechnicalEvidence("EXTRAÇÃO DE IP LITERAL: " + countMsg + extractedLiteralIps);
             }
 
             if (!detectedLoaders.isEmpty()) {
@@ -679,6 +737,18 @@ public class ApkAnalyzer {
                 result.addTechnicalEvidence("EXECUÇÃO DE COMANDOS EXTERNOS: Identificadas referências a execução de comandos nativos do sistema/shell (" + detectedCommands + ").");
             }
 
+            // Verificação de Poluição de Anúncios no APK
+            for (String url : extractedHttpUrls) {
+                String lowerUrl = url.toLowerCase(Locale.US);
+                if (lowerUrl.contains("popads") || lowerUrl.contains("adsterra") || lowerUrl.contains("doubleclick") ||
+                    lowerUrl.contains("exoclick") || lowerUrl.contains("juicyads") || lowerUrl.contains("propellerads") ||
+                    lowerUrl.contains("clickadu") || lowerUrl.contains("adservice") || lowerUrl.contains("popunder")) {
+                    result.setAdPollutionObservation("⚠️ Observação sobre anúncios: O aplicativo contém integração ou referências a redes de exibição de anúncios ou pop-ups.");
+                    result.addTechnicalEvidence("POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO): Identificada referência a rede de anúncios no código do APK: " + url);
+                    break;
+                }
+            }
+
         } catch (Exception e) {
             result.addTechnicalEvidence("ATENÇÃO: Exceção ao inspecionar a estrutura interna ZIP do APK: " + e.getMessage());
         }
@@ -687,7 +757,7 @@ public class ApkAnalyzer {
     /**
      * FASE 3: Lê o fluxo de dados de entradas de código/recursos e extrai URLs HTTP, IPs literais, ClassLoaders e comandos.
      */
-    private static void scanStreamContentForPhase3(InputStream is, Set<String> extractedHttpUrls, Set<String> extractedLiteralIps, Set<String> detectedLoaders, Set<String> detectedCommands) {
+    private static void scanStreamContentForPhase3(InputStream is, Set<String> extractedHttpUrls, Set<String> extractedCertUrls, Set<String> extractedStandardSchemas, Set<String> extractedLiteralIps, Set<String> detectedLoaders, Set<String> detectedCommands) {
         try {
             byte[] buffer = new byte[131072]; // Lê até 128KB por fluxo
             int read = is.read(buffer);
@@ -696,20 +766,29 @@ public class ApkAnalyzer {
             String text = new String(buffer, 0, read, StandardCharsets.ISO_8859_1);
             String textLower = text.toLowerCase(Locale.US);
 
-            // 1. Extração de URLs HTTP sem criptografia
+            // 1. Extração e limpeza de URLs HTTP sem criptografia
             Matcher httpMatcher = HTTP_URL_PATTERN.matcher(text);
-            while (httpMatcher.find() && extractedHttpUrls.size() < 25) {
-                String url = httpMatcher.group();
-                if (!isStandardSchemaDomain(url)) {
-                    extractedHttpUrls.add(url);
+            while (httpMatcher.find() && (extractedHttpUrls.size() + extractedCertUrls.size() + extractedStandardSchemas.size()) < 50) {
+                String rawUrl = httpMatcher.group();
+                String cleanUrl = cleanExtractedUrl(rawUrl);
+                if (cleanUrl.length() >= 10 && cleanUrl.toLowerCase(Locale.US).startsWith("http://")) {
+                    if (isStandardSchemaDomain(cleanUrl)) {
+                        extractedStandardSchemas.add(cleanUrl);
+                    } else if (isCertOrCrlUrl(cleanUrl)) {
+                        extractedCertUrls.add(cleanUrl);
+                    } else if (isFontOrTypeUrl(cleanUrl)) {
+                        extractedStandardSchemas.add(cleanUrl);
+                    } else {
+                        extractedHttpUrls.add(cleanUrl);
+                    }
                 }
             }
 
-            // 2. Extração de IPs literais
+            // 2. Extração de IPs literais IPv4 válidos (0 a 255)
             Matcher ipMatcher = LITERAL_IP_PATTERN.matcher(text);
             while (ipMatcher.find() && extractedLiteralIps.size() < 15) {
                 String ip = ipMatcher.group();
-                if (!isPrivateOrStandardIp(ip)) {
+                if (isValidIpv4(ip) && !isPrivateOrStandardIp(ip)) {
                     extractedLiteralIps.add(ip);
                 }
             }
@@ -727,6 +806,74 @@ public class ApkAnalyzer {
 
         } catch (Exception ignored) {
         }
+    }
+
+    public static boolean isCertOrCrlUrl(String urlOrHost) {
+        if (urlOrHost == null || urlOrHost.trim().isEmpty()) return false;
+        String lower = urlOrHost.toLowerCase(Locale.US);
+        return lower.contains(".crl") || lower.contains(".crt") || lower.contains(".cer") ||
+                lower.contains("ocsp") || lower.contains("cacerts") || lower.contains("verisign") ||
+                lower.contains("digicert") || lower.contains("letsencrypt") || lower.contains("globalsign") ||
+                lower.contains("godaddy") || lower.contains("sectigo") || lower.contains("usertrust") ||
+                lower.contains("entrust") || lower.contains("comodo") || lower.contains("comodoca") ||
+                lower.contains("symauth") || lower.contains("symcb") || lower.contains("thawte") ||
+                lower.contains("geotrust") || lower.contains("identrust") || lower.contains("pki") ||
+                lower.contains("cert") || lower.contains("certificat");
+    }
+
+    public static boolean isFontOrTypeUrl(String urlOrHost) {
+        if (urlOrHost == null || urlOrHost.trim().isEmpty()) return false;
+        String lower = urlOrHost.toLowerCase(Locale.US);
+        return lower.contains("fonts.gstatic.com") || lower.contains("fonts.googleapis.com") ||
+                lower.contains("use.typekit.net") || lower.contains("typography.com") ||
+                lower.contains(".ttf") || lower.contains(".woff") || lower.contains(".otf") || lower.contains(".eot");
+    }
+
+    private static String cleanExtractedUrl(String rawUrl) {
+        if (rawUrl == null) return "";
+        String clean = rawUrl;
+        int secondScheme = clean.toLowerCase(Locale.US).indexOf("http", 4);
+        if (secondScheme > 0) {
+            clean = clean.substring(0, secondScheme);
+        }
+        int httpsScheme = clean.toLowerCase(Locale.US).indexOf("https", 4);
+        if (httpsScheme > 0) {
+            clean = clean.substring(0, httpsScheme);
+        }
+        String lower = clean.toLowerCase(Locale.US);
+        String[] gluedWords = {"copyright", "this", "all", "rights", "reserved", "licensed", "license", "see", "for", "xmlns", "www"};
+        for (String word : gluedWords) {
+            int wordIdx = lower.lastIndexOf(word);
+            if (wordIdx > 10) {
+                clean = clean.substring(0, wordIdx);
+                lower = clean.toLowerCase(Locale.US);
+            }
+        }
+        while (!clean.isEmpty()) {
+            char last = clean.charAt(clean.length() - 1);
+            if (last == '.' || last == ',' || last == ';' || last == ':' || last == '!' || last == '?' ||
+                last == ')' || last == ']' || last == '>' || last == '"' || last == '\'' || last == '\\' ||
+                last <= 32 || last >= 127) {
+                clean = clean.substring(0, clean.length() - 1);
+            } else {
+                break;
+            }
+        }
+        return clean;
+    }
+
+    private static boolean entryHasApkStructure(ZipFile zip, ZipEntry entry) {
+        if (zip == null || entry == null || entry.isDirectory() || entry.getSize() < 30) return false;
+        try (InputStream is = zip.getInputStream(entry)) {
+            byte[] buf = new byte[65536];
+            int read = is.read(buf);
+            if (read > 0) {
+                String text = new String(buf, 0, read, StandardCharsets.ISO_8859_1);
+                return text.contains("AndroidManifest.xml") || text.contains("classes.dex");
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private static boolean isPrivateOrStandardIp(String ip) {
@@ -753,6 +900,7 @@ public class ApkAnalyzer {
         String lower = urlOrHost.toLowerCase(Locale.US);
         return lower.contains("schemas.android.com") ||
                 lower.contains("w3.org") ||
+                lower.contains("purl.org") ||
                 lower.contains("schemas.xmlsoap.org") ||
                 lower.contains("schema.org") ||
                 lower.contains("xmlns.com") ||
@@ -805,7 +953,12 @@ public class ApkAnalyzer {
                     if (!nameLower.endsWith(".apk") && !nameLower.endsWith(".zip") && !nameLower.endsWith(".xapk") && !nameLower.endsWith(".apks") && !nameLower.endsWith(".jar")) {
                         tracker.addScore(3);
                         tracker.setModOrTampered(true);
-                        result.addTechnicalEvidence("CARGA MASCARADA (ZIP/APK EM MÍDIA): O arquivo '" + name + "' possui extensão não executável, mas seus magic bytes (PK\\x03\\x04) indicam ser um arquivo ZIP/APK oculto.");
+                        boolean hasApkStruct = entryHasApkStructure(zip, entry);
+                        if (hasApkStruct) {
+                            result.addTechnicalEvidence("CARGA MASCARADA (APK EMBUTIDO EM MÍDIA): O arquivo '" + name + "' possui extensão não executável, mas seus magic bytes (PK\\x03\\x04) e estrutura interna (AndroidManifest.xml/classes.dex) indicam ser um APK embutido oculto.");
+                        } else {
+                            result.addTechnicalEvidence("CARGA MASCARADA (ARQUIVO COMPACTADO ZIP EM MÍDIA): O arquivo '" + name + "' possui extensão não executável, mas seus magic bytes (PK\\x03\\x04) indicam ser um arquivo compactado (ZIP) oculto.");
+                        }
                     }
                 } else if (isDexMagic) {
                     if (!nameLower.endsWith(".dex")) {
@@ -1570,37 +1723,37 @@ public class ApkAnalyzer {
         result.addOfflineSource(new SourceStatus(
                 "Google Play Protect & Inspeção Local",
                 SourceStatus.StatusType.INFO,
-                "Critérios de verificação estática de assinatura, hash SHA-256, permissões sensíveis e detecção de MODs Android."
+                "Critério local de referência (sem consulta externa ao vivo) para validação estática de assinatura, hash SHA-256 e permissões sensíveis."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "CERT.br",
                 SourceStatus.StatusType.INFO,
-                "Recomendações e alertas de segurança de dispositivos móveis contra Trojans Bancários e falsificação."
+                "Critério local de referência (sem consulta externa ao vivo) para recomendações de segurança móvel e Trojans."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Consumidor.gov.br / Senacon",
                 SourceStatus.StatusType.INFO,
-                "Base de referência oficial para denúncias de softwares enganosos e serviços com cobrança indevida."
+                "Critério local de referência (sem consulta externa ao vivo) para denúncias de softwares enganosos e cobranças indevidas."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Anatel",
                 SourceStatus.StatusType.INFO,
-                "Cadastro oficial de homologação de dispositivos e bloqueio de aplicações ilegais/modificadas."
+                "Critério local de referência (sem consulta externa ao vivo) para homologação de dispositivos e bloqueio de apps modificados."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Banco Central do Brasil (BCB)",
                 SourceStatus.StatusType.INFO,
-                "Diretrizes de segurança contra malwares leitores de SMS/OTP e interceptadores de dados financeiros."
+                "Critério local de referência (sem consulta externa ao vivo) para prevenção a malwares leitores de SMS/OTP."
         ));
 
         result.addOfflineSource(new SourceStatus(
                 "Polícia Federal / Delegacias Cibernéticas",
                 SourceStatus.StatusType.INFO,
-                "Protocolos de preservação de prova digital de invasão de dispositivos e espionagem (Spyware)."
+                "Critério local de referência (sem consulta externa ao vivo) para preservação de provas de invasão e espionagem."
         ));
     }
 }

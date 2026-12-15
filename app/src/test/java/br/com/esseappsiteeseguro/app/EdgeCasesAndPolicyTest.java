@@ -146,6 +146,33 @@ public class EdgeCasesAndPolicyTest {
         assertNotNull(result.getOnlineSources());
     }
 
+    @Test
+    public void test11_Ipv4ValidationStrict0To255Range() {
+        // Octetos válidos de 0 a 255
+        assertTrue("192.168.1.1 é um IPv4 válido", UrlAnalyzer.isValidIpv4("192.168.1.1"));
+        assertTrue("0.0.0.0 é um IPv4 válido", UrlAnalyzer.isValidIpv4("0.0.0.0"));
+        assertTrue("255.255.255.255 é um IPv4 válido", UrlAnalyzer.isValidIpv4("255.255.255.255"));
+
+        // Octetos fora do intervalo 0..255 ou formatos inválidos
+        assertFalse("256.0.0.1 tem octeto > 255 e deve ser rejeitado", UrlAnalyzer.isValidIpv4("256.0.0.1"));
+        assertFalse("1.2.3.999 tem octeto > 255 e deve ser rejeitado", UrlAnalyzer.isValidIpv4("1.2.3.999"));
+        assertFalse("1.2.3 tem apenas 3 octetos e deve ser rejeitado", UrlAnalyzer.isValidIpv4("1.2.3"));
+        assertFalse("1.2.3.4.5 tem 5 octetos e deve ser rejeitado", UrlAnalyzer.isValidIpv4("1.2.3.4.5"));
+        assertFalse("String não numérica deve ser rejeitada", UrlAnalyzer.isValidIpv4("abc.def.ghi.jkl"));
+        assertFalse("Null deve ser rejeitado", UrlAnalyzer.isValidIpv4(null));
+        assertFalse("String vazia deve ser rejeitada", UrlAnalyzer.isValidIpv4("   "));
+    }
+
+    @Test
+    public void test12_AdPollutionObservationSeparateNonGreenNoNumberLogOnly() {
+        AnalysisResult result = UrlAnalyzer.analyzeUrl("https://site-com-propagandas.com/doubleclick.net/adservice");
+        assertTrue("Deve registrar observação de poluição de anúncios", result.hasAdPollutionObservation());
+        assertNotNull(result.getAdPollutionObservation());
+        assertTrue("Observação deve conter texto sobre anúncios", result.getAdPollutionObservation().contains("anúncios"));
+        assertTrue("Detalhes técnicos da rede de anúncios devem estar estritamente no log/evidências",
+                hasEvidence(result, "POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO)"));
+    }
+
     private boolean hasEvidence(AnalysisResult result, String snippet) {
         if (result == null || result.getTechnicalEvidences() == null) return false;
         for (String ev : result.getTechnicalEvidences()) {

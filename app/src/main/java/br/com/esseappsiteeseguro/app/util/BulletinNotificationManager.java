@@ -14,16 +14,18 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
+import java.util.Locale;
+
 import br.com.esseappsiteeseguro.app.MainActivity;
 import br.com.esseappsiteeseguro.app.R;
 import br.com.esseappsiteeseguro.app.model.ThreatBulletin;
 
 /**
  * Gerenciador de notificações na barra do Android para o Boletim Informativo e Avisos de Segurança.
+ * Apresentação limpa, sóbria, organizada e bem formatada, alinhada ao tema do app.
  * Suporta configuração de canais no Android 8+ (API 26+), verificação da permissão POST_NOTIFICATIONS (API 33+),
- * agendamento/vigência, controle de duplicidade por ID persistido localmente, flexibilidade de textos e
- * redirecionamento via PendingIntent para a MainActivity.
- * Estrutura preparada para extensão com Push Notifications / FCM / WorkManager em tempo real.
+ * agendamento/vigência, controle de duplicidade por ID e hash SHA-256 persistido localmente, flexibilidade de textos e
+ * redirecionamento via PendingIntent (FLAG_IMMUTABLE) para a MainActivity.
  */
 public class BulletinNotificationManager {
 
@@ -38,7 +40,7 @@ public class BulletinNotificationManager {
 
     /**
      * Configura o canal de notificação para Android 8.0 (API 26) ou superior.
-     * Define importância padrão, habilita vibração e emblema (badge) no ícone do aplicativo.
+     * Define importância padrão/alta para boletins de segurança, habilita vibração e emblema no ícone.
      */
     public static void createNotificationChannel(Context context) {
         if (context == null) return;
@@ -46,7 +48,7 @@ public class BulletinNotificationManager {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    NotificationManager.IMPORTANCE_HIGH
             );
             channel.setDescription(CHANNEL_DESCRIPTION);
             channel.enableVibration(true);
@@ -126,6 +128,63 @@ public class BulletinNotificationManager {
     }
 
     /**
+     * Limpa o estado de notificação gravado para que uma atualização real de conteúdo possa notificar novamente.
+     */
+    public static void clearNotifiedStateForBulletin(Context context, String id, String oldSignature) {
+        if (context == null || id == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.remove(PREF_PREFIX_BULLETIN_NOTIFIED + id);
+        if (oldSignature != null && !oldSignature.trim().isEmpty()) {
+            editor.remove(PREF_PREFIX_BULLETIN_NOTIFIED_SIG + oldSignature);
+        }
+        editor.apply();
+    }
+
+    /**
+     * Formata o título da notificação para garantir sobriedade, clareza e legibilidade,
+     * eliminando emojis excessivos e pontuação exagerada.
+     */
+    public static String formatNotificationTitle(String rawTitle) {
+        if (rawTitle == null || rawTitle.trim().isEmpty()) {
+            return "Boletim Informativo de Segurança";
+        }
+        String cleaned = rawTitle.trim();
+        // Remove símbolos gráficos, emojis e variadores de estilounicode (\uFE00-\uFE0F)
+        cleaned = cleaned.replaceAll("[\\p{So}\\p{Cn}\\uFE00-\\uFE0F\\u200B-\\u200D]", "");
+        // Substitui repetição de pontuação (ex: !!! ou ???) por sinal único
+        cleaned = cleaned.replaceAll("!{2,}", "!").replaceAll("\\?{2,}", "?");
+        cleaned = cleaned.replaceAll("\\s+", " ").trim();
+
+        if (cleaned.isEmpty()) {
+            return "Boletim Informativo de Segurança";
+        }
+
+        return cleaned;
+    }
+
+    /**
+     * Formata o corpo da notificação para exibição limpa e estruturada via BigTextStyle.
+     */
+    public static String formatNotificationBody(String rawText) {
+        if (rawText == null || rawText.trim().isEmpty()) {
+            return "Confira os últimos alertas e orientações de segurança no aplicativo.";
+        }
+        String cleaned = rawText.trim();
+        // Remove símbolos gráficos, emojis e variadores de estilo unicode (\uFE00-\uFE0F)
+        cleaned = cleaned.replaceAll("[\\p{So}\\p{Cn}\\uFE00-\\uFE0F\\u200B-\\u200D]", "");
+        cleaned = cleaned.replaceAll("!{2,}", "!").replaceAll("\\?{2,}", "?");
+        cleaned = cleaned.replaceAll("\n{2,}", "\n");
+        cleaned = cleaned.replaceAll("\\s+", " ").trim();
+
+        if (cleaned.isEmpty()) {
+            return "Confira os últimos alertas e orientações de segurança no aplicativo.";
+        }
+
+        return cleaned;
+    }
+
+    /**
      * Dispara notificação na barra do Android para o Boletim Informativo se ativo, vigente,
      * com nova assinatura de conteúdo (evitando duplicatas se inalterado) e com permissão POST_NOTIFICATIONS concedida.
      */
@@ -151,15 +210,11 @@ public class BulletinNotificationManager {
 
         createNotificationChannel(context);
 
-        String title = MainActivity.sanitizePlaintext(bulletin.getResolvedNotificationTitle());
-        String text = MainActivity.sanitizePlaintext(bulletin.getResolvedNotificationText(preferShortMode));
+        String rawTitle = bulletin.getResolvedNotificationTitle();
+        String rawText = bulletin.getResolvedNotificationText(preferShortMode);
 
-        if (title.isEmpty()) {
-            title = "Boletim Informativo";
-        }
-        if (text.isEmpty()) {
-            text = "Confira o boletim informativo da semana";
-        }
+        String title = formatNotificationTitle(rawTitle);
+        String text = formatNotificationBody(rawText);
 
         Intent intent = new Intent(context, MainActivity.class);
         intent.setAction(Intent.ACTION_VIEW);
@@ -182,12 +237,13 @@ public class BulletinNotificationManager {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
+                .setColor(ContextCompat.getColor(context, R.color.brand_primary))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+                .setPriority(NotificationCompat.PRIORITY_HIGH);
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build());
@@ -226,11 +282,8 @@ public class BulletinNotificationManager {
 
         createNotificationChannel(context);
 
-        String title = "Aviso de Segurança";
-        String text = MainActivity.sanitizePlaintext(notice.message);
-        if (text.isEmpty()) {
-            text = "Confira o aviso de segurança da semana";
-        }
+        String title = formatNotificationTitle("Aviso de Segurança");
+        String text = formatNotificationBody(notice.message);
 
         Intent intent = new Intent(context, MainActivity.class);
         intent.setAction(Intent.ACTION_VIEW);
@@ -253,12 +306,13 @@ public class BulletinNotificationManager {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
+                .setColor(ContextCompat.getColor(context, R.color.brand_primary))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+                .setPriority(NotificationCompat.PRIORITY_HIGH);
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build());

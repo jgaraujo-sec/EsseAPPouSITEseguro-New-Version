@@ -200,7 +200,7 @@
         <!-- TERMOS DE SERVIÇO -->
         <section id="termos" class="card">
             <h2>📜 Termos de Serviço e Aviso Legal</h2>
-            <p><span class="badge">Última atualização: 10 de dezembro de 2026</span></p>
+            <p><span class="badge">Última atualização: 15 de dezembro de 2026</span></p>
 
             <p style="margin-top: 1rem;">Os presentes Termos de Serviço e Aviso Legal regem a utilização do aplicativo móvel <strong>"Esse APP ou Site é seguro?"</strong> (registrado sob o pacote <code>br.com.esseappsiteeseguro.app</code>) e de seus serviços de verificação associados.</p>
 
@@ -222,32 +222,33 @@
                 <li><strong>Exigência Estrita de HTTPS:</strong> Qualquer recurso de mídia ou link de ação exige obrigatoriamente protocolo seguro <code>https://</code> válido com host de domínio explícito.</li>
             </ul>
 
-            <h3>4. Funcionamento de Avisos e Notificações (Comportamento Atual e Evolução Futura)</h3>
+            <h3>4. Funcionamento de Avisos e Notificações (Tempo Real e Reforço em Segundo Plano)</h3>
             <ul>
-                <li><strong>Comportamento Atual:</strong> A exibição de avisos e o agendamento/disparo de notificações locais na barra do Android ocorrem exclusivamente quando o aplicativo consulta o servidor Cloudflare Worker e processa um boletim informativo ativo e vigente (respeitando agendamento <code>startsAt</code>, permissão <code>POST_NOTIFICATIONS</code> no Android 13+ e controle de duplicidade por ID em <code>SharedPreferences</code>).</li>
-                <li><strong>Ausência de Monitoramento Contínuo em Tempo Real:</strong> Esclarece-se expressamente que <strong>não existe monitoramento contínuo em tempo real nem rastreamento de navegação em segundo plano</strong> na versão atual do aplicativo.</li>
-                <li><strong>Transparência quanto à Evolução Futura:</strong> Reservamos a previsão de futura evolução de notificações e monitoramento em tempo real com clareza e transparência para atualizações vindouras, garantindo que qualquer novo recurso será previamente informado e submetido aos devidos controles do usuário.</li>
+                <li><strong>Notificações em Tempo Real com App Fechado via FCM:</strong> Alertas e boletins de segurança ocorrem em tempo real via FCM (mesmo com app fechado), reforçados periodicamente em segundo plano via WorkManager.</li>
+                <li><strong>Controle por Hash SHA-256 e Formatação Limpa:</strong> As notificações utilizam assinatura digital SHA-256 do conteúdo para evitar envio duplicado e permitir a reexibição limpa em caso de atualização real do boletim (reset de dispensado). Títulos e textos são formatados de maneira limpa e sóbria, sem excesso de símbolos ou spam.</li>
+                <li><strong>Ausência de Rastreamento de Navegação em Segundo Plano:</strong> Esclarece-se expressamente que <strong>não existe monitoramento contínuo nem rastreamento de navegação do usuário em segundo plano</strong>.</li>
             </ul>
 
             <h3>5. Análise Local e Offline de Arquivos APK (Até 250 MB)</h3>
             <ul>
-                <li><strong>Processamento 100% Local no Dispositivo:</strong> A verificação de arquivos instaladores (APK) é executada inteiramente de forma local e offline no próprio aparelho Android do usuário.</li>
+                <li><strong>Processamento 100% Local no Dispositivo:</strong> A verificação de arquivos instaladores (APK) e pacotes ZIP é executada inteiramente de forma local e offline no próprio aparelho Android do usuário (até 250 MB / 262.144.000 bytes).</li>
+                <li><strong>Diferenciação entre ZIP e APK:</strong> O aplicativo diferencia a estrutura de arquivos compactados ZIP de instaladores APK do Android, verificando integridade ZIP (Zip Slip, Zip Bomb) e executáveis embutidos.</li>
                 <li><strong>Proibição de Upload do Binário APK:</strong> O arquivo binário APK permanece estritamente no dispositivo do usuário e <strong>NUNCA é enviado, transmitido ou copiado para a internet ou para servidores externos</strong>. É estritamente proibido carregar ou enviar arquivos APK para o servidor intermediário.</li>
                 <li><strong>Sem Instalação ou Execução:</strong> O aplicativo não instala, não executa e não roda os arquivos instaladores analisados.</li>
-                <li><strong>Ausência de Reputação Online de APK:</strong> Nesta fase, não há ativação de reputação online em tempo real para arquivos APK. O veredito do instalador é 100% estático e local no dispositivo.</li>
-                <li><strong>Limite Estrito Pré-Leitura (250 MB / 262.144.000 bytes):</strong> Para preservar a integridade da memória RAM do dispositivo Android e prevenir falhas de falta de memória (OOM), arquivos APK com tamanho superior a 250 MB têm a leitura interrompida imediatamente antes de qualquer abertura de fluxo de dados.</li>
+                <li><strong>Limite Estrito Pré-Leitura (250 MB / 262.144.000 bytes) e Proteção de Bateria:</strong> Para preservar a integridade da memória RAM do dispositivo Android, economizar energia e prevenir falhas de falta de memória (OOM), arquivos APK com tamanho superior a 250 MB têm a leitura interrompida imediatamente antes de qualquer abertura de fluxo de dados.</li>
             </ul>
 
             <h3>6. Verificação de Sites, Links e Endereços Web</h3>
             <ul>
-                <li><strong>Análise Local + Consultas Remotas Leves:</strong> Quando a verificação online está ativa, o aplicativo realiza checagens técnicas locais e consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura com o servidor central.</li>
+                <li><strong>Análise Local + Consultas Remotas Leves:</strong> Quando a verificação online está ativa, o aplicativo realiza checagens técnicas locais, limpeza e contagem de URLs, validação de octetos de IPs literais IPv4 (0 a 255) e consultas remotas leves a bases públicas (Google Safe Browsing v4, URLhaus, PhishTank e OpenPhish) via conexão segura com o servidor central.</li>
                 <li><strong>Fallback Offline Imediato:</strong> Em caso de ausência de sinal de rede, falha de comunicação ou timeout estrito de 3 segundos no servidor, o aplicativo realiza <strong>fallback offline local imediato</strong>, apresentando o resultado com base na análise heurística local.</li>
                 <li><strong>Verificações Técnicas:</strong> Executa checagem de certificados SSL/TLS, resoluções DNS e acompanhamento controlado de cadeias de redirecionamento HTTP/HTTPS (saltos 301/302).</li>
                 <li><strong>Sem Interferência Indevida:</strong> As checagens operam sem promessa de infalibilidade e sem realizar interferência indevida em sistemas ou servidores de terceiros.</li>
             </ul>
 
-            <h3>7. Controles do Usuário e Compartilhamento Resumido</h3>
+            <h3>7. Controles do Usuário, Poluição de Anúncios e Compartilhamento Resumido</h3>
             <ul>
+                <li><strong>Observação à Parte e Sincronizada de Poluição de Anúncios:</strong> A análise de redes de anúncios e SDKs publicitários é exibida de forma estritamente observacional e sincronizada, sem exibir número bruto na tela principal, sem atribuir selo verde indevido e sem confundir com malware ou golpe confirmado.</li>
                 <li><strong>Interface e Rótulos Atualizados:</strong> O aplicativo disponibiliza os botões <code>"Ver detalhes técnicos"</code> / <code>"Ocultar detalhes técnicos"</code> (recolhidos por padrão <code>View.GONE</code>), <code>"Limpar resultados"</code> e <code>"Compartilhar"</code>.</li>
                 <li><strong>Manutenção da Expansão Técnica:</strong> A seção de detalhes técnicos preserva seu estado de expansão/recolhimento na mesma análise quando a resposta remota chega do servidor.</li>
                 <li><strong>Regra do Compartilhamento:</strong> O botão <code>"Compartilhar"</code> envia <strong>apenas o resumo textual legível do diagnóstico</strong> para o aplicativo de chat, mensagens ou ferramenta escolhida pelo usuário (como WhatsApp ou outro app de texto), <strong>sem anexar ou enviar o arquivo binário APK</strong>, ficando a entrega efetiva sujeita aos termos e regras do aplicativo de destino selecionado pelo usuário.</li>
