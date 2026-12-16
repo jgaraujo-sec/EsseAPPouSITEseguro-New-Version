@@ -80,6 +80,56 @@ public class OnlineSourcesChecker {
 
         if (result == null) return statuses;
 
+        // Se o dispositivo estiver comprovadamente SEM CONEXÃO COM A INTERNET
+        if (context != null && !br.com.esseappsiteeseguro.app.util.NetworkUtil.isNetworkAvailable(context)) {
+            String offlineMsg = "Consulta online não realizada (dispositivo sem conexão com a internet).";
+            if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+                SourceStatus sBackend = new SourceStatus("Servidor Central de Checagem (Backend)", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sUrlhaus = new SourceStatus("URLhaus (Abuse.ch) API", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sSsl = new SourceStatus("Servidor Web SSL/TLS Real", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sGsb = new SourceStatus("Google Safe Browsing v4 API", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sPt = new SourceStatus("PhishTank API (Online)", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sOp = new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+
+                statuses.add(sBackend);
+                statuses.add(sUrlhaus);
+                statuses.add(sSsl);
+                statuses.add(sGsb);
+                statuses.add(sPt);
+                statuses.add(sOp);
+
+                if (listener != null) {
+                    listener.onSourceStatusUpdated(sBackend);
+                    listener.onSourceStatusUpdated(sUrlhaus);
+                    listener.onSourceStatusUpdated(sSsl);
+                    listener.onSourceStatusUpdated(sGsb);
+                    listener.onSourceStatusUpdated(sPt);
+                    listener.onSourceStatusUpdated(sOp);
+                }
+            } else {
+                SourceStatus sBackend = new SourceStatus("Servidor Central de Checagem (Backend)", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sUrlhausPayload = new SourceStatus("URLhaus Malware Payload API", SourceStatus.StatusType.NO_NETWORK, offlineMsg);
+                SourceStatus sGsb = new SourceStatus("Google Safe Browsing v4 API", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável para análise de APK (exclusivo para URLs/Domínios).");
+                SourceStatus sPt = new SourceStatus("PhishTank API (Online)", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável ao tipo de entrada (PhishTank é exclusivo para URLs/Domínios).");
+                SourceStatus sOp = new SourceStatus("OpenPhish Online Feed", SourceStatus.StatusType.NOT_APPLICABLE, "Não aplicável ao tipo de entrada (OpenPhish é exclusivo para URLs/Domínios).");
+
+                statuses.add(sBackend);
+                statuses.add(sUrlhausPayload);
+                statuses.add(sGsb);
+                statuses.add(sPt);
+                statuses.add(sOp);
+
+                if (listener != null) {
+                    listener.onSourceStatusUpdated(sBackend);
+                    listener.onSourceStatusUpdated(sUrlhausPayload);
+                    listener.onSourceStatusUpdated(sGsb);
+                    listener.onSourceStatusUpdated(sPt);
+                    listener.onSourceStatusUpdated(sOp);
+                }
+            }
+            return statuses;
+        }
+
         // 1. Servidor Central de Checagem (Backend)
         List<SourceStatus> backendStatuses = checkBackendApi(result);
         boolean backendHasUrlhaus = false;
@@ -323,6 +373,34 @@ public class OnlineSourcesChecker {
                 }
             }
 
+            // Processa heuristic_caution e page_signals vindos do Worker/Backend se presentes
+            if (result != null && (trimmed.contains("\"heuristic_caution\"") || trimmed.contains("\"page_signals\"") || trimmed.contains("\"cautiousNote\""))) {
+                String cautiousNote = extractJsonValue(trimmed, "cautiousNote");
+                int adScriptHits = extractJsonInt(trimmed, "adScriptHits");
+                int baitTextHits = extractJsonInt(trimmed, "baitTextHits");
+                int iframeCount = extractJsonInt(trimmed, "iframeCount");
+                int scriptCount = extractJsonInt(trimmed, "scriptCount");
+
+                String domain = result.getNormalizedDomain();
+                boolean isOfficial = UrlAnalyzer.isOfficialDomainOrSubdomain(domain);
+
+                // Domínios oficiais legítimos conhecidos sem ameaça confirmada não viram alerta amarelo por sinais heurísticos genéricos de anúncios
+                if (!isOfficial) {
+                    if (adScriptHits > 0 || baitTextHits > 0 || iframeCount > 3 || scriptCount > 15 || (cautiousNote != null && !cautiousNote.isEmpty())) {
+                        String obsMsg = "⚠️ Observação sobre anúncios e iscas: " +
+                                (cautiousNote != null && !cautiousNote.isEmpty() ? cautiousNote : "Identificada presença ou redirecionamento para rede de anúncios, pop-ups ou iscas na página.");
+                        result.setAdPollutionObservation(obsMsg);
+                        result.addTechnicalEvidence("POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO): Sinais remotos na página (AdScripts: " + adScriptHits + ", BaitText: " + baitTextHits + ", iFrames: " + iframeCount + ", Scripts: " + scriptCount + ").");
+
+                        if (result.getRiskLevel() == RiskLevel.GREEN) {
+                            result.setRiskLevel(RiskLevel.YELLOW);
+                            result.setExplanationTitle("ALERTA AMARELO: POLUIÇÃO DE ANÚNCIOS / POP-UPS OU ISCAS");
+                            result.setExplanationBody("ATENÇÃO PARA POLUIÇÃO VISUAL E ISCAS: A verificação remota identificou presença de anúncios, pop-ups ou iscas promocionais (ex: bônus, rodadas grátis ou cassinos). Confirme a autenticidade do site antes de interagir.");
+                        }
+                    }
+                }
+            }
+
             if (statuses.isEmpty()) {
                 boolean threat = isValueThreat(trimmed, "threat") || trimmed.contains("\"status\":\"CONSULTED_THREAT\"") || trimmed.contains("\"status\": \"CONSULTED_THREAT\"") || trimmed.contains("\"status\":\"THREAT\"") || trimmed.contains("\"status\": \"THREAT\"");
                 String msg = extractJsonValue(trimmed, "message");
@@ -382,6 +460,18 @@ public class OnlineSourcesChecker {
             return matcher.group(1);
         }
         return null;
+    }
+
+    private static int extractJsonInt(String jsonStr, String key) {
+        if (jsonStr == null || key == null) return 0;
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*(\\d+)");
+        java.util.regex.Matcher matcher = pattern.matcher(jsonStr);
+        if (matcher.find()) {
+            try {
+                return Integer.parseInt(matcher.group(1));
+            } catch (Exception ignored) {}
+        }
+        return 0;
     }
 
     private static SourceStatus.StatusType mapStatusType(String statusStr) {

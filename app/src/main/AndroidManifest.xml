@@ -76,6 +76,17 @@
             </intent-filter>
         </service>
 
+        <!-- Receiver para reagendar verificação de boletins após a reinicialização do dispositivo (boot) -->
+        <receiver
+            android:name=".receiver.BootCompletedReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="bulletin_notification_channel" />

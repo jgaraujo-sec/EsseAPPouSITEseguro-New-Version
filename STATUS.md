@@ -1,53 +1,60 @@
 # 🚀 Relatório de Status do Projeto — Esse APP ou SITE é seguro?
 
 **Aplicativo:** `br.com.esseappsiteeseguro.app`  
-**Data da Última Atualização:** 15 de dezembro de 2026  
-**Estado Geral do Projeto:** 100% Operacional, Compilação & Suíte de Testes Aprovados (111/111 testes)
+**Data da Última Atualização:** 16 de dezembro de 2026  
+**Estado Geral do Projeto:** 100% Operacional, Compilação & Suíte de Testes Aprovados (117/117 testes)
 
 ---
 
-## 📋 1. Estado Atual do Projeto e Melhorias Aplicadas
+## 📋 1. Estado Atual do Projeto, Correções e Incrementos Aplicados
 
-1. **Garantia de Não Regressão e Integridade Funcional**:
-   - Preservados 100% todos os IDs de view, listeners, seletores de arquivos, diálogos e fluxos de análise.
-   - **111/111 testes unitários automatizados aprovados com sucesso (`111 passed, 0 failed, 0 skipped`)**.
-   - Mantida intacta a consulta remota leve via Cloudflare Workers com timeout estrito de 3000 ms e fallback local/offline imediato.
-   - Mantida intacta a inspeção local e offline de arquivos APK de até 250 MB (262.144.000 bytes) sem envio de binário pela rede.
+1. **Reagendamento de Boletins no Boot do Dispositivo (`BootCompletedReceiver`)**:
+   - Criado `BootCompletedReceiver` no pacote `br.com.esseappsiteeseguro.app.receiver` com captura dos eventos `BOOT_COMPLETED` e `QUICKBOOT_POWERON`.
+   - Registrado no `AndroidManifest.xml` para reagendar automaticamente a verificação periódica de boletins em segundo plano via `BulletinWorkScheduler` após a reinicialização do dispositivo, sem depender da abertura manual da `MainActivity`.
 
-2. **Notificações em Tempo Real, Sincronização de UI e Resiliência (Blocos 1, 2 e 3)**:
-   - **Notificações em Tempo Real via Firebase Cloud Messaging (FCM)**: `BulletinFirebaseMessagingService` configurado para recepcionar mensagens em segundo plano ou com o aplicativo fechado, atualizando a base SQLite local e emitindo alertas na barra do Android.
-   - **Reforço Periódico em Segundo Plano via WorkManager**: `BulletinWorkScheduler` e `BulletinCheckWorker` configurados com restrição de rede conectada e intervalo periódico seguro para evitar dreno de bateria.
-   - **Gerenciador Unificado `BulletinSyncManager` & `OnBulletinUpdatedListener`**: Atualização assíncrona com controle de concorrência por `AtomicBoolean`, comparação determinística por hash SHA-256 (reset de estado "dispensado" quando o conteúdo realmente muda) e ouvinte em tempo real para atualizar a interface gráfica da `MainActivity` (`loadAndDisplayActiveBulletin`) imediatamente ao salvar um boletim novo no SQLite.
-   - **Desserialização JSON com Suporte a Aspas Escapadas**: O método `parseFromJson` / `extractJsonProp` em `ThreatBulletin` utiliza regex robusta (`"((?:[^"\\]|\\.)*)"`) com unboxing de caracteres escapados (`\"`), garantindo a leitura completa de conteúdos longos e títulos com aspas internas sem truncar campos.
+2. **Suporte Robusto ao Modo Offline sem Falsos Alertas Amarelos**:
+   - **Detecção de Ausência de Rede em `OnlineSourcesChecker`**: Retorna `NO_NETWORK` imediatamente para todas as fontes de checagem online ("Servidor Central", "URLhaus", "SSL/TLS", "Google Safe Browsing", "PhishTank", "OpenPhish") em dispositivos sem internet (`NetworkUtil.isNetworkAvailable == false`).
+   - **Veredito Limpo em `UrlAnalyzer`**: Domínios e URLs limpos analisados sem conexão com a internet mantêm a classificação **ALERTA VERDE (MODO OFFLINE)** ("SEGURO / BAIXO RISCO (MODO OFFLINE)"), eliminando falsos alertas amarelos causados unicamente por falta de rede.
 
-3. **Validação Estrita de IPs IPv4 e Análise Observacional de Anúncios**:
-   - **Validação de IPs IPv4 (0 a 255 por octeto)**: O método `isValidIpv4` valida estritamente os 4 octetos numéricos, eliminando falsos alarmes em números de versão de bibliotecas (ex.: `453.0.0.57.79`).
-   - **Observação sobre Poluição de Anúncios (*Ad Pollution*)**: O `UrlAnalyzer` identifica redes de anúncios e *pop-ups* de forma estritamente observacional, apresentando nota explicativa sem atribuir selo verde indevido e sem confundir com *malware* ou golpe verificado.
+3. **Classificação Estrita de Hospedeiros Externos, MODs e Executáveis**:
+   - Implementado o método `checkFileHostOrModLink()` em `UrlAnalyzer.java` para identificar hospedeiros de arquivos externos (`mediafire.com`, `mega.nz`, `dropbox.com`, `drive.google.com`, `4shared.com`), links diretos de pacotes/executáveis (`.apk`, `.xapk`, `.apks`, `.zip`, `.rar`, `.exe`) e termos de modificação/crack (`instamod`, `modapk`, `crack`, `cheat`, `patch`).
+   - Esses links **NUNCA** recebem Alerta Verde. São elevados automaticamente para **ALERTA AMARELO ("ALERTA AMARELO: LINK DE ARQUIVO / MOD OU HOSPEDEIRO EXTERNO")** com o aviso de que o arquivo não foi baixado nem inspecionado localmente pelo aplicativo.
 
-4. **Rótulos Exatos dos Botões de Detalhes e Limpeza**:
-   - Botão de detalhes técnicos ajustado para exibir exatamente `"Ver detalhes técnicos"` (quando recolhido) e `"Ocultar detalhes técnicos"` (quando expandido).
-   - Botão de limpeza ajustado para exibir exatamente `"Limpar resultados"`, zerando o campo de entrada `etUrlInput`, cartões de alerta, detalhes recolhidos e o estado interno da consulta.
+4. **Detecção Ampliada de Poluição de Anúncios, Pop-ups e Iscas Promocionais**:
+   - Expandida a verificação em `checkAdPollutionAndBait()` para capturar iscas promocionais e de apostas (`rodadas grátis`, `bônus exclusivo`, `spin win`, `fortune tiger`, `cassino`, `roleta`, `caça niquel`, `giros grátis`, `renda extra garantida`, `sportsbook`).
+   - Elevação para **ALERTA AMARELO ("ALERTA AMARELO: POLUIÇÃO DE ANÚNCIOS / POP-UPS OU ISCAS")** acompanhada de nota explicativa explícita.
+   - Proteção de Anti-Falso Positivo: Domínios oficiais legítimos conhecidos (`google.com`, `google.com.br`, `youtube.com`, `correios.com.br`, etc.) não viram Alerta Amarelo por falsos alarmes de anúncios/iscas.
 
-5. **Sanitização Unificada e Resumo Humano no Topo (Copiar / Compartilhar)**:
-   - Função unificada `sanitizePlaintext(String input)` em `MainActivity.java` para remoção de caracteres de controle não imprimíveis, preservando quebras de linha (`\n`, `\r`) e espaços normais.
-   - Diagnóstico em `getDiagnosticSummaryText()` iniciando com abertura humana e objetiva no topo (alvo analisado, nível de alerta e motivo principal em linguagem simples), seguida pelas seções técnicas estruturadas.
-   - Envio exclusivo em `text/plain` via `Intent.ACTION_SEND` sem anexar arquivo APK, sem FileProvider e sem intents automáticas de abertura.
+5. **Processamento Inteligente de Payloads FCM e Notificações de Boletins**:
+   - `BulletinFirebaseMessagingService`: Implementado o método `buildBulletinFromData(Map<String, String>)` para construir objetos `ThreatBulletin` diretamente a partir do payload de dados do FCM com suporte a múltiplos aliases de propriedades (`bulletin_id`, `headline`, `image_url`, `video_url`, `youtube_video_id`, `action_url`), garantindo recepção e notificação mesmo com o aplicativo fechado.
+   - `BulletinSyncManager`: Refatorado `processRemoteBulletin()` com tratamento seguro de exceções, salvamento no banco SQLite local, disparo de notificações na thread principal (`Looper.getMainLooper()`) e limpeza adequada de assinaturas antigas e atuais.
 
-6. **Calibração Heurística e Transparência de Fontes Locais**:
-   - Rotulagem explícita dos órgãos de referência (CERT.br, Consumidor.gov.br, Anatel, Banco Central e Polícia Federal) como `"Critério local de referência (sem consulta externa ao vivo)"` para total clareza regulatória.
-   - Shaders e efeitos visuais `*.sh` localizados em pastas gráficas ou assets rotulados como `"RECURSO GRÁFICO INTERNO"` sem inflar a contagem de scripts de sistema nem pontuação de risco.
+6. **Gerenciamento Consistente de Assinaturas e Hashes SHA-256**:
+   - Adicionada persistência de hash `saveLastHash()` / `getLastHash()` em `BulletinNotificationManager` via `SharedPreferences`.
+   - Limpeza unificada de assinaturas com `clearNotifiedStateForBulletin(context, id, oldSignature, currentSignature)`, permitindo que boletins realmente atualizados gerem novas notificações na barra do sistema e reapareçam no card.
 
-7. **Atualização dos Termos de Serviço, Aviso Legal & "O que o app verifica?"**:
-   - Atualizados `WhatAppVerifiesDialog.java`, `TermsDialog.java`, `TermsDialogTest.java`, a documentação oficial (`docs/legal/index.html`) e todas as páginas HTML da pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`).
-   - Registrada a data de vigência atualizada para **15 de dezembro de 2026** nos Termos de Serviço e Política de Privacidade.
+7. **Centralização de Estado de UI e Prevenção de Cards Duplos (`MainActivity`)**:
+   - Criada a estrutura estática `UiDisplayState` e o resolvedor central `resolveUiDisplayState(Context, AnalysisResult)` em `MainActivity.java`.
+   - Regra visual estrita: Garante que o card de alerta por tamanho bloqueado (`cardSizeBlocked`) seja ocultado imediatamente quando um resultado é exibido, evitando a sobreposição ou exibição de múltiplos cards principais simultâneos.
+
+8. **Desserialização JSON com Suporte Completo a Aspas Escapadas (`ThreatBulletin`)**:
+   - `findMatchingCloseBrace()` e `unescapeJsonString()` em `ThreatBulletin.java` ajustados para ignorar delimitadores dentro de strings com caracteres de escape (`\"`, `\\`, `\n`, `\r`, `\t`, `\uXXXX`), garantindo a leitura integra de conteúdos longos e títulos com aspas internas sem truncar o JSON.
+
+9. **Sanitização Unificada e Compartilhamento de Resumo**:
+   - Método `sanitizePlaintext(String input)` em `MainActivity.java` para remoção de caracteres não imprimíveis, preservando quebras de linha (`\n`, `\r`) e espaços normais.
+   - Transmissão exclusiva em `text/plain` via `Intent.ACTION_SEND` no compartilhamento e cópia do diagnóstico.
+
+10. **Atualização dos Termos de Serviço, Aviso Legal & Suíte de Testes**:
+    - Atualizados `WhatAppVerifiesDialog.java`, `TermsDialog.java`, `TermsDialogTest.java`, `docs/legal/index.html` e os arquivos da pasta `static-worker-termos/` com a data de vigência atualizada para **16 de dezembro de 2026**.
+    - **117/117 testes unitários automatizados aprovados com sucesso (`117 passed, 0 failed, 0 skipped`)**.
 
 ---
 
 ## 🛠️ 2. Decisão Técnica sobre APIs de Inteligência
 
 - **Manutenção da Base Atual Integrada**:
-  - Mantida a estrutura atual com análise heurística local combinada a checagens remotas via Cloudflare Workers (`esseappousiteseguro-api.esseappousiteseguro.workers.dev`) integrando **Google Safe Browsing v4, abuse.ch URLhaus, OpenPhish e PhishTank**.
-  - Mantido o timeout estrito de **3000 ms (3 segundos)** e o **fallback offline local imediato** em caso de ausência de sinal, sem rede ou lentidão.
+  - Mantida a estrutura de análise heurística local combinada a checagens remotas via Cloudflare Workers (`esseappousiteseguro-api.esseappousiteseguro.workers.dev`) integrando **Google Safe Browsing v4, abuse.ch URLhaus, OpenPhish e PhishTank**.
+  - Mantido o timeout estrito de **3000 ms (3 segundos)** e o **fallback offline local imediato**.
 
 ---
 

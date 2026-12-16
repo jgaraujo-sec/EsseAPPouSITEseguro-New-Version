@@ -8,7 +8,7 @@ O projeto opera integrado a um **servidor central dedicado hospedado no Cloudfla
 
 ## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)
 
-O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **4 de dezembro de 2026**):
+O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **16 de dezembro de 2026**):
 
 ### 📜 1. Cumprimento Rígido das Políticas da Google Play Store
 - **Política de Dados do Usuário da Google Play**: O aplicativo cumpre integralmente todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.
@@ -56,47 +56,41 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 ### 🎨 3. Interface Otimizada e Acessível (Público Leigo e Idosos)
 - **Vereditos Claros e Acessíveis**:
   - Destaque no topo da tela com classificação tricolor (**🔴 ALERTA VERMELHO**, **🟡 ALERTA AMARELO**, **🟢 ALERTA VERDE**) acompanhados de orientações práticas do que o usuário deve fazer e nota de cautela preventiva (sem promessa de escudo infalível).
+- **Centralização de Estado de UI (`UiDisplayState`)**:
+  - `resolveUiDisplayState(Context, AnalysisResult)` em `MainActivity` resolve cores, veredito e mensagens de alerta centralizadamente. Garante que o card de alerta por tamanho bloqueado seja ocultado ao exibir o resultado, impedindo cards duplos simultâneos.
 - **Painel de Especialistas Recolhido (`View.GONE`) e Preservado**:
   - Todo o detalhamento técnico profundo (Rede e DNS, Reputação e Fontes, Pacote APK) é formatado dinamicamente via `HtmlCompat.fromHtml()` e mantido **recolhido por padrão (`View.GONE`)**, preservando o estado de expansão/recolhimento selecionado pelo usuário durante respostas assíncronas do mesmo `requestId`.
-- **Modal de Aviso Responsivo (`dialog_notice.xml`)**:
-  - Estruturado em `LinearLayout` vertical com `ScrollView` flexível (`0dp` / `weight=1`) e botão **"Entendi" fixo na parte inferior**, garantindo leitura perfeita de comunicados do sistema em qualquer tamanho de tela.
 - **Botão "Compartilhar resultado" & Orientação Curta**:
-  - Disponibiliza botão bonito e organizado com ícone genérico discreto `ic_share` ao lado do rótulo *"Compartilhar resultado"*, com cantos arredondados (`10dp`) e espaçamento equilibrado.
-  - Acompanhado de uma linha curta e discreta de orientação: *"Envie o resumo por WhatsApp ou outro app para pedir ajuda."*
-  - Visibilidade sincronizada com o cartão de resultados (`View.GONE` quando não há resultado exibido).
+  - Disponibiliza botão com ícone discreto `ic_share` ao lado do rótulo *"Compartilhar resultado"*, com cantos arredondados (`10dp`) e espaçamento equilibrado.
   - Transmite estritamente texto simples legível (`text/plain`) via chooser nativo (`Intent.ACTION_SEND`), sem anexar arquivo APK nem usar `FileProvider`, reutilizando o mesmo resumo formatado de *"Copiar diagnóstico"* com proteção contra duplos cliques rápidos.
-- **Deduplicação de Evidências no Relatório de Inspeção de APK**:
-  - Elimina repetições acidentais de texto (como o hash SHA-256 e duplicidades de evidências entre a seção *"Rede e DNS"* e *"Pacote APK"*), garantindo relatórios visualmente limpos tanto na tela quanto na cópia e no compartilhamento.
 
 ---
 
-### 📰 4. Boletim Informativo & Notificações na Barra do Android (Blocos 1, 2 e 3 Concluídos)
-- **Boletim Informativo de Segurança (Bloco 1 & Bloco 3)**:
+### 📰 4. Boletim Informativo, Notificações FCM & Reagendamento Pós-Boot
+- **Reagendamento Automático Pós-Boot (`BootCompletedReceiver`)**:
+  - Captura eventos `BOOT_COMPLETED` e `QUICKBOOT_POWERON` para reagendar a checagem periódica do `BulletinWorkScheduler` automaticamente após o sistema reiniciar, garantindo atualização contínua sem exigir abertura manual da `MainActivity`.
+- **Boletim Informativo de Segurança & Mídias**:
   - Exibição de orientações acessíveis na tela inicial em linguagem simples sobre golpes em alta (Pix, ligações falsas de banco, links suspeitos).
-  - Card expansível e recolhível com botões de controle (`"Abrir ▾"` / `"Fechar ✕"` e `"Ler detalhes completos ▾"` / `"Ocultar detalhes ▲"`) sem bloquear a utilização das ferramentas do app.
-  - Validação estrita de recursos externos via `ThreatBulletinSecurityValidator`: obrigatoriedade do protocolo seguro `https://` com host de domínio explícito para links, imagens, miniaturas e vídeos em plataformas autorizadas (YouTube).
-  - Persistência e sincronização SQLite local via `BulletinDatabaseHelper` com suporte a agendamento e vigência por data/hora (`startsAt`).
-- **Gerenciador de Notificações Android (Bloco 2 & Bloco 3)**:
-  - `BulletinNotificationManager` integrado com suporte a canais no Android 8+ (API 26+) e verificação da permissão `POST_NOTIFICATIONS` no Android 13+ (API 33+).
-  - Controle estrito contra duplicações por ID persistido localmente em `SharedPreferences`.
-  - Flexibilidade de chamadas curtas padrão (*"Confira o boletim informativo da semana"*) ou customizadas.
-  - Redirecionamento direto e seguro via `PendingIntent` para o boletim na `MainActivity`.
+  - Suporte a mídias e vídeos do YouTube com validação estrita do protocolo seguro `https://` e host de domínio explícito.
+  - Persistência SQLite local (`BulletinDatabaseHelper`) com suporte a agendamento por data/hora (`startsAt`).
+- **Notificações em Tempo Real via FCM & Gerenciador Unificado**:
+  - `BulletinFirebaseMessagingService` desserializa payloads via `buildBulletinFromData()`, salvando boletins no SQLite e emitindo notificações na barra do Android via `BulletinNotificationManager` e `BulletinSyncManager`.
+  - Controle estrito contra duplicações via hash SHA-256 e salvamento de assinatura com `saveLastHash()`.
 
 ---
 
 ### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Arquivos Estáticos do Worker
-- **Termos de Serviço & Privacidade Sincronizados (15 de dezembro de 2026)**:
-  - Esclarece formalmente o caráter **informativo, educativo, preventivo e heurístico** do aplicativo, sem substituir canais oficiais, autoridades (CERT.br, Anatel, Banco Central, Consumidor.gov.br, Polícia Federal) ou orientação jurídica/técnica especializada.
+- **Termos de Serviço & Privacidade Sincronizados (16 de dezembro de 2026)**:
+  - Esclarece formalmente o caráter **informativo, educativo, preventivo e heurístico** do aplicativo.
   - Alinha o uso de mídias e links de terceiros (como o **YouTube**), cujas políticas, termos e disponibilidade pertencem aos respectivos serviços externos.
-  - Descreve o funcionamento de notificações de boletins em tempo real via FCM (mesmo com o aplicativo fechado) com reforço em segundo plano via WorkManager, controle por hash SHA-256 e reset de dispensado, esclarecendo a ausência de rastreamento de navegação em segundo plano.
-  - Reafirma cláusulas claras de **isenção de garantias absolutas e limitação de responsabilidade** por uso indevido pelo usuário ou por conteúdos/sites de terceiros.
-  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de vigência atualizada para **15 de dezembro de 2026** nos Termos de Serviço.
+  - Descreve o funcionamento de notificações de boletins em tempo real via FCM (mesmo com o aplicativo fechado) com reforço em segundo plano via WorkManager e reagendamento via `BootCompletedReceiver`.
+  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de vigência atualizada para **16 de dezembro de 2026**.
 
 ---
 
 ### 🧪 6. Suíte de Testes Unitários de Borda e Validação
-- **111 Testes Unitários Aprovados (`111 passed, 0 failed, 0 skipped`)**:
-  - Cobertura completa: agendamento por data/hora (`startsAt`), validação estrita de URLs `https://` e mídias de vídeo, sanitização unificada `sanitizePlaintext()`, serialização JSON do modelo `ThreatBulletin`, controle de estados de UI do card (abrir/recolher/dispensar), flexibilidade e deduplicação de notificações por ID, contrato de redirecionamento `PendingIntent`, travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting, mitigação de falsos positivos em shaders `*.sh`, botões de detalhes e limpeza, diálogos internos (`TermsDialog`, `WhatAppVerifiesDialog`) e modal de avisos.
+- **117 Testes Unitários Aprovados (`117 passed, 0 failed, 0 skipped`)**:
+  - Cobertura completa: reagendamento no boot (`BootCompletedReceiver`), modo offline em URLs limpas (mantendo Alerta Verde), elevação de links de MOD/hospedeiros externos (`mediafire.com`, `.apk`, `instamod`) para Alerta Amarelo, poluição de anúncios e iscas promocionais (`sportsbook`, `fortune tiger`), links de WhatsApp com texto suspeito de suporte bancário, imunidade de domínios oficiais contra falsos amarelos, desserialização JSON de payloads FCM com aspas internas, controle de estados de UI do card (abrir/recolher/dispensar), flexibilidade e deduplicação de notificações por ID e hash SHA-256, travamento de APKs > 250 MB, arquivos corrompidos, Zip Slip, magic bytes falsos, certificados debug, impostores de marcas brasileiras, combinações tóxicas, Punycode, typosquatting, botões de detalhes e limpeza, diálogos internos (`TermsDialog`, `WhatAppVerifiesDialog`) e modal de avisos.
 
 ---
 

@@ -479,12 +479,28 @@ public class ThreatBulletin {
 
     private static int findMatchingCloseBrace(String str, int openBraceIdx) {
         int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
         for (int i = openBraceIdx; i < str.length(); i++) {
             char c = str.charAt(i);
-            if (c == '{') depth++;
-            else if (c == '}') {
-                depth--;
-                if (depth == 0) return i;
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (c == '\\' && inString) {
+                escaped = true;
+                continue;
+            }
+            if (c == '"') {
+                inString = !inString;
+                continue;
+            }
+            if (!inString) {
+                if (c == '{') depth++;
+                else if (c == '}') {
+                    depth--;
+                    if (depth == 0) return i;
+                }
             }
         }
         return -1;
@@ -494,12 +510,15 @@ public class ThreatBulletin {
         if (jsonStr == null || keys == null) return null;
         for (String key : keys) {
             if (key == null) continue;
-            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+                    "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\[\\s\\S])*?)\"",
+                    java.util.regex.Pattern.DOTALL
+            );
             java.util.regex.Matcher matcher = pattern.matcher(jsonStr);
             if (matcher.find()) {
                 String val = matcher.group(1);
                 if (val != null) {
-                    val = val.replace("\\\"", "\"").replace("\\/", "/").replace("\\n", "\n").replace("\\r", "").replace("\\\\", "\\").trim();
+                    val = unescapeJsonString(val).trim();
                     if (!val.isEmpty()) {
                         return val;
                     }
@@ -507,6 +526,49 @@ public class ThreatBulletin {
             }
         }
         return null;
+    }
+
+    private static String unescapeJsonString(String input) {
+        if (input == null || !input.contains("\\")) return input;
+        StringBuilder sb = new StringBuilder(input.length());
+        boolean escaped = false;
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (escaped) {
+                switch (c) {
+                    case '"': sb.append('"'); break;
+                    case '\\': sb.append('\\'); break;
+                    case '/': sb.append('/'); break;
+                    case 'b': sb.append('\b'); break;
+                    case 'f': sb.append('\f'); break;
+                    case 'n': sb.append('\n'); break;
+                    case 'r': sb.append('\r'); break;
+                    case 't': sb.append('\t'); break;
+                    case 'u':
+                        if (i + 4 < input.length()) {
+                            try {
+                                int code = Integer.parseInt(input.substring(i + 1, i + 5), 16);
+                                sb.append((char) code);
+                                i += 4;
+                            } catch (NumberFormatException e) {
+                                sb.append("\\u");
+                            }
+                        } else {
+                            sb.append("\\u");
+                        }
+                        break;
+                    default:
+                        sb.append(c);
+                        break;
+                }
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     private static boolean isJsonPropTrue(String jsonStr, String... keys) {

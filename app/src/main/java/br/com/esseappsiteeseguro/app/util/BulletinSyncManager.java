@@ -48,8 +48,24 @@ public class BulletinSyncManager {
         OnBulletinUpdatedListener listener = updateListener;
         if (listener != null) {
             try {
-                listener.onBulletinUpdated();
-            } catch (Exception ignored) {
+                if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                    listener.onBulletinUpdated();
+                } else {
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        try {
+                            OnBulletinUpdatedListener l = updateListener;
+                            if (l != null) {
+                                l.onBulletinUpdated();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    });
+                }
+            } catch (Throwable t) {
+                try {
+                    listener.onBulletinUpdated();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -147,8 +163,7 @@ public class BulletinSyncManager {
                     // 2. Processar Boletim Informativo de Segurança (ThreatBulletin)
                     ThreatBulletin remoteBulletin = ThreatBulletin.parseFromJson(jsonResponse);
                     if (remoteBulletin != null && remoteBulletin.getId() != null && !remoteBulletin.getId().trim().isEmpty()) {
-                        processRemoteBulletin(context, remoteBulletin);
-                        return true;
+                        return processRemoteBulletin(context, remoteBulletin);
                     }
                 }
             } finally {
@@ -166,40 +181,56 @@ public class BulletinSyncManager {
     /**
      * Processa o boletim remoto recebido, faz a comparação do hash SHA-256 e decide se
      * reseta o estado "dispensado" e dispara notificação.
+     *
+     * @return true se o boletim foi processado/salvo com sucesso; false caso contrário.
      */
-    public static void processRemoteBulletin(Context context, ThreatBulletin remoteBulletin) {
-        if (context == null || remoteBulletin == null) return;
+    public static boolean processRemoteBulletin(Context context, ThreatBulletin remoteBulletin) {
+        if (context == null || remoteBulletin == null) return false;
         String id = remoteBulletin.getId();
-        if (id == null || id.trim().isEmpty()) return;
+        if (id == null || id.trim().isEmpty()) return false;
 
-        String newHash = remoteBulletin.getContentSignature();
+        try {
+            String newHash = remoteBulletin.getContentSignature();
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String oldHash = prefs.getString(PREF_PREFIX_BULLETIN_LAST_HASH + id, "");
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String oldHash = prefs.getString(PREF_PREFIX_BULLETIN_LAST_HASH + id, "");
 
-        boolean isContentChanged = !newHash.equals(oldHash);
+            boolean isContentChanged = !newHash.equals(oldHash);
 
-        if (isContentChanged) {
-            // Houve alteração real do conteúdo (SHA-256 diferente):
-            // Resetar o estado de "dispensado" para que o boletim atualizado reapareça
-            prefs.edit()
-                    .remove(PREF_PREFIX_DISMISSED + id)
-                    .remove(PREF_PREFIX_DISMISSED_SIG + id)
-                    .putString(PREF_PREFIX_BULLETIN_LAST_HASH + id, newHash)
-                    .apply();
+            if (isContentChanged) {
+                // Houve alteração real do conteúdo (SHA-256 diferente):
+                // Resetar o estado de "dispensado" para que o boletim atualizado reapareça
+                prefs.edit()
+                        .remove(PREF_PREFIX_DISMISSED + id)
+                        .remove(PREF_PREFIX_DISMISSED_SIG + id)
+                        .apply();
+            }
 
-            BulletinNotificationManager.clearNotifiedStateForBulletin(context, id, oldHash);
+            // Grave bulletin_last_hash_<id> de forma consistente em todas as leituras/sincronizações
+            prefs.edit().putString(PREF_PREFIX_BULLETIN_LAST_HASH + id, newHash).apply();
+
+            // Limpe corretamente a assinatura anterior e a atual antes de verificar isBulletinSignatureNotified()
+            if (isContentChanged) {
+                BulletinNotificationManager.clearNotifiedStateForBulletin(context, id, oldHash, newHash);
+            }
+
+            // Salvar no banco SQLite local (preservando ordenação rowid DESC)
+            BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(context);
+            long rowId = dbHelper.saveRemoteBulletin(remoteBulletin);
+            if (rowId == -1) {
+                return false;
+            }
+
+            // Notificar ouvintes (UI) na thread principal que o boletim foi atualizado/salvo no banco
+            notifyBulletinUpdated();
+
+            // Disparar notificação na barra se o conteúdo mudou ou se ainda não foi notificado
+            BulletinNotificationManager.postBulletinNotification(context, remoteBulletin, true);
+
+            return true;
+        } catch (Exception e) {
+            return false;
         }
-
-        // Salvar no banco SQLite local (preservando ordenação rowid DESC)
-        BulletinDatabaseHelper dbHelper = new BulletinDatabaseHelper(context);
-        dbHelper.saveRemoteBulletin(remoteBulletin);
-
-        // Notificar ouvintes (UI) que o boletim foi atualizado/salvo no banco
-        notifyBulletinUpdated();
-
-        // Se o conteúdo mudou ou a notificação ainda não foi enviada para esta assinatura, notificar
-        BulletinNotificationManager.postBulletinNotification(context, remoteBulletin, true);
     }
 
     private static String readStream(InputStream is) throws Exception {

@@ -5,14 +5,14 @@ import androidx.appcompat.app.AlertDialog;
 
 /**
  * Diálogo informativo ("O que o app verifica") explicando a abrangência e os limites da verificação.
- * Atualizado em 10 de dezembro de 2026.
+ * Atualizado em 16 de dezembro de 2026.
  */
 public class WhatAppVerifiesDialog {
 
     public static final String DIALOG_TITLE = "O que o app verifica?";
 
     public static final String DIALOG_TEXT = "O QUE O APLICATIVO VERIFICA\n" +
-            "Última atualização: 10 de dezembro de 2026\n\n" +
+            "Última atualização: 16 de dezembro de 2026\n\n" +
             "1. SITES, LINKS E ENDEREÇOS WEB\n" +
             "• Identifica sinais de imitação (phishing/lookalike) de bancos, lojas ou órgãos públicos oficiais (como Gov.br, Receita Federal, Caixa, Banco do Brasil, Itaú, Bradesco, Santander, Nubank, Correios e Detran).\n" +
             "• Destaque à Veracidade do Domínio Principal: Destaca o domínio principal e a presença de subdomínios, reduzindo falsos positivos em TLDs (.com.br, .gov.br, .org.br, .io, .app) e portas legítimas de aplicação com HTTPS ativo e bases íntegras.\n" +

@@ -36,8 +36,11 @@ public class UrlAnalyzer {
             "shorturl.at", "linktr.ee", "ow.ly", "goo.gl", "v.gd", "s.id", "rebrand.ly", "encurtador.com.br"
     ));
 
-    // Domínios oficiais conhecidos no Brasil (exceção para anti-falso positivo)
+    // Domínios oficiais conhecidos no Brasil e globais (exceção para anti-falso positivo)
     private static final Set<String> OFFICIAL_DOMAINS = new HashSet<>(Arrays.asList(
+            "google.com",
+            "google.com.br",
+            "youtube.com",
             "correios.com.br",
             "bb.com.br",
             "bancodobrasil.com.br",
@@ -182,11 +185,19 @@ public class UrlAnalyzer {
         return assetAdultDomains;
     }
 
+    public static AnalysisResult analyzeUrl(android.content.Context context, String inputRaw, boolean isDeviceOffline) {
+        if (context != null) {
+            loadAdultDomainsFromAssets(context);
+        }
+        return analyzeUrl(inputRaw, isDeviceOffline);
+    }
+
     public static AnalysisResult analyzeUrl(android.content.Context context, String inputRaw) {
         if (context != null) {
             loadAdultDomainsFromAssets(context);
         }
-        return analyzeUrl(inputRaw);
+        boolean isOffline = (context != null && !br.com.esseappsiteeseguro.app.util.NetworkUtil.isNetworkAvailable(context));
+        return analyzeUrl(inputRaw, isOffline);
     }
 
     /**
@@ -260,7 +271,7 @@ public class UrlAnalyzer {
         int hashIdx = lower.indexOf('#');
 
         int endAuthority = lower.length();
-        if (slashIdx != -1) endAuthority = Math.min(endAuthority, slashIdx);
+        if (slashIdx != -1) endAuthority = slashIdx;
         if (questionIdx != -1) endAuthority = Math.min(endAuthority, questionIdx);
         if (hashIdx != -1) endAuthority = Math.min(endAuthority, hashIdx);
 
@@ -275,15 +286,12 @@ public class UrlAnalyzer {
         if (parts.length <= 2) return lower;
 
         boolean isDoubleTld = false;
-        if (parts.length >= 3) {
-            String lastTwo = parts[parts.length - 2] + "." + parts[parts.length - 1];
-            if (DOUBLE_TLDS.contains(lastTwo)) {
-                isDoubleTld = true;
-            }
+        String lastTwo = parts[parts.length - 2] + "." + parts[parts.length - 1];
+        if (DOUBLE_TLDS.contains(lastTwo)) {
+            isDoubleTld = true;
         }
 
         int rootIndex = isDoubleTld ? parts.length - 3 : parts.length - 2;
-        if (rootIndex < 0) return lower;
 
         StringBuilder rootSb = new StringBuilder();
         for (int i = rootIndex; i < parts.length; i++) {
@@ -303,10 +311,115 @@ public class UrlAnalyzer {
         return "";
     }
 
-    /**
-     * Analisa a URL ou domínio fornecido aplicando heurísticas conservadoras anti-falso positivo.
-     */
     public static AnalysisResult analyzeUrl(String inputRaw) {
+        return analyzeUrl(inputRaw, false);
+    }
+
+    private static final Set<String> FILE_HOST_DOMAINS = new HashSet<>(Arrays.asList(
+            "mediafire.com", "mega.nz", "mega.co.nz", "drive.google.com",
+            "dropbox.com", "4shared.com", "zippyshare.com", "workupload.com",
+            "uploadhaven.com", "rapidgator.net"
+    ));
+
+    private static final String[] FILE_PKG_EXTENSIONS = {
+            ".apk", ".xapk", ".apks", ".aab", ".zip", ".rar", ".exe"
+    };
+
+    private static final String[] MOD_CRACK_TERMS = {
+            "instamod", "instamods", "modapk", "apkmod", "modded", "mod", "mods", "crack", "cheat", "hack", "patch"
+    };
+
+    public static boolean checkFileHostOrModLink(String rawUrl, RedirectChainResult chainResult, AnalysisResult result) {
+        if (rawUrl == null || result == null) return false;
+
+        List<String> urlsToCheck = new ArrayList<>();
+        urlsToCheck.add(rawUrl);
+        if (chainResult != null && chainResult.finalUrl != null && !chainResult.finalUrl.isEmpty()) {
+            urlsToCheck.add(chainResult.finalUrl);
+        }
+
+        boolean isModOrFileHost = false;
+        String matchDetail = null;
+
+        for (String urlStr : urlsToCheck) {
+            String lower = urlStr.toLowerCase(Locale.US);
+            String host = extractHost(lower);
+
+            // Domínios oficiais legítimos conhecidos sem extensão de pacote explícita não são sinalizados como MOD/hospedeiro
+            if (isOfficialDomainOrSubdomain(host)) {
+                boolean hasExplicitPkg = false;
+                for (String ext : FILE_PKG_EXTENSIONS) {
+                    if (lower.contains(ext)) {
+                        hasExplicitPkg = true;
+                        matchDetail = "Link de download de arquivo/pacote (" + ext + ")";
+                        break;
+                    }
+                }
+                if (hasExplicitPkg) {
+                    isModOrFileHost = true;
+                    break;
+                }
+                continue;
+            }
+
+            for (String fileHost : FILE_HOST_DOMAINS) {
+                if (host.equals(fileHost) || host.endsWith("." + fileHost)) {
+                    isModOrFileHost = true;
+                    matchDetail = "Hospedeiro de arquivos externo (" + fileHost + ")";
+                    break;
+                }
+            }
+            if (isModOrFileHost) break;
+
+            for (String ext : FILE_PKG_EXTENSIONS) {
+                if (lower.contains(ext)) {
+                    isModOrFileHost = true;
+                    matchDetail = "Link de download de arquivo/pacote (" + ext + ")";
+                    break;
+                }
+            }
+            if (isModOrFileHost) break;
+
+            String[] tokens = lower.split("[^a-zA-Z0-9_]");
+            for (String token : tokens) {
+                if (token.isEmpty()) continue;
+                for (String modTerm : MOD_CRACK_TERMS) {
+                    if ((token.equals(modTerm) || token.contains(modTerm)) && isSuspectNonBenignToken(token, lower)) {
+                        isModOrFileHost = true;
+                        matchDetail = "Termo de modificação/crack/patch ('" + token + "')";
+                        break;
+                    }
+                }
+                if (isModOrFileHost) break;
+            }
+            if (isModOrFileHost) break;
+        }
+
+        if (isModOrFileHost) {
+            result.addTechnicalEvidence("LINK DE ARQUIVO / MOD / HOSPEDEIRO EXTERNO: " + matchDetail + ". O arquivo não foi inspecionado localmente pelo analisador de APK.");
+        }
+        return isModOrFileHost;
+    }
+
+    public static boolean checkWhatsAppSuspiciousLinks(String rawUrl, AnalysisResult result) {
+        if (rawUrl == null || result == null) return false;
+        String lower = rawUrl.toLowerCase(Locale.US);
+        if (lower.contains("wa.me/") || lower.contains("api.whatsapp.com/") || lower.contains("chat.whatsapp.com/")) {
+            String[] suspiciousWaTerms = {"suporte", "pix", "banco", "resgate", "cancelamento", "recadastramento", "liberacao", "auxilio", "atendimento", "sac"};
+            for (String term : suspiciousWaTerms) {
+                if (lower.contains("text=") && lower.contains(term)) {
+                    result.addTechnicalEvidence("LINK DE WHATSAPP SUSPEITO: Mensagem pré-formatada com parâmetro de engenharia social ('" + term + "').");
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Analisa a URL ou domínio fornecido aplicando heurísticas conservadoras anti-falso positivo e suporte a Modo Offline real.
+     */
+    public static AnalysisResult analyzeUrl(String inputRaw, boolean isDeviceOffline) {
         if (inputRaw == null) inputRaw = "";
         String trimmed = inputRaw.trim();
         AnalysisResult result = new AnalysisResult(trimmed, AnalysisResult.TargetType.URL_DOMAIN);
@@ -384,7 +497,7 @@ public class UrlAnalyzer {
         }
 
         // Ofuscação, parâmetros suspeitos e portas
-        checkUrlObfuscationAndPorts(trimmed, host, result);
+        checkUrlObfuscationAndPorts(trimmed, result);
         checkSuspiciousQueryParams(trimmed, result);
 
         // Estrutura de subdomínios e TLDs
@@ -404,38 +517,54 @@ public class UrlAnalyzer {
             }
         }
 
-        // Padrões textuais de golpe e conteúdo adulto
+        // Padrões textuais de golpe, conteúdo adulto, links WhatsApp suspeitos e MODs/hospedeiros
         boolean isScamPattern = checkScamPatternsWithAntiFalsePositive(trimmed, result);
         boolean isAdult = checkAdultContentPatternsWithAntiFalsePositive(trimmed, tld, result);
+        boolean isWaSuspicious = checkWhatsAppSuspiciousLinks(trimmed, result);
+        boolean hasModOrFileHost = checkFileHostOrModLink(trimmed, null, result);
 
-        if (isScamPattern) {
+        if (isScamPattern || isWaSuspicious) {
             result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
         } else if (isAdult) {
             result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
         }
 
-        // TESTE DE CONECTIVIDADE E CADEIA DE REDIRECIONAMENTO HTTP
-        ConnectivityInfo connInfo = checkRealConnectivity(host);
-        RedirectChainResult chainResult = traceHttpRedirectChain(trimmed);
+        // TESTE DE CONECTIVIDADE E CADEIA DE REDIRECIONAMENTO HTTP (APENAS QUANDO ONLINE)
+        ConnectivityInfo connInfo = new ConnectivityInfo();
+        RedirectChainResult chainResult = new RedirectChainResult();
 
-        if (!chainResult.hops.isEmpty()) {
-            result.addTechnicalEvidence("CADEIA DE REDIRECIONAMENTO HTTP (" + chainResult.hops.size() + " saltos, destino final: " + chainResult.finalUrl + ")");
-            for (String hopMsg : chainResult.hops) {
-                result.addTechnicalEvidence("  • " + hopMsg);
+        if (isDeviceOffline) {
+            result.addTechnicalEvidence("MODO OFFLINE ATIVO: Dispositivo sem conexão com a internet. Consulta online não realizada por falta de rede. Análise realizada exclusivamente com heurísticas e listas locais do aplicativo.");
+        } else {
+            connInfo = checkRealConnectivity(host);
+            chainResult = traceHttpRedirectChain(trimmed);
+
+            if (!hasModOrFileHost) {
+                hasModOrFileHost = checkFileHostOrModLink(trimmed, chainResult, result);
             }
-            if (chainResult.redirectsToDifferentDomain) {
-                result.addTechnicalEvidence("ATENÇÃO: O link redireciona para um domínio diferente do informado (" + extractHost(chainResult.finalUrl) + ").");
-            }
-            if (chainResult.redirectsToIp) {
-                result.addTechnicalEvidence("INDICADOR TÉCNICO: O link redireciona diretamente para um endereço IP literal (" + extractHost(chainResult.finalUrl) + ").");
-            }
-            if (chainResult.redirectsToInsecureHttp) {
-                result.addTechnicalEvidence("ATENÇÃO: O link redireciona de HTTPS para conexão HTTP sem criptografia (" + chainResult.finalUrl + ").");
-            }
-            if (chainResult.redirectsToDirectDownload) {
-                result.addTechnicalEvidence("GATILHO DE DOWNLOAD DE EXECUTÁVEL/APK: O redirecionamento leva diretamente ao download de um arquivo executável (" + chainResult.finalUrl + ").");
+
+            if (!chainResult.hops.isEmpty()) {
+                result.addTechnicalEvidence("CADEIA DE REDIRECIONAMENTO HTTP (" + chainResult.hops.size() + " saltos, destino final: " + chainResult.finalUrl + ")");
+                for (String hopMsg : chainResult.hops) {
+                    result.addTechnicalEvidence("  • " + hopMsg);
+                }
+                if (chainResult.redirectsToDifferentDomain) {
+                    result.addTechnicalEvidence("ATENÇÃO: O link redireciona para um domínio diferente do informado (" + extractHost(chainResult.finalUrl) + ").");
+                }
+                if (chainResult.redirectsToIp) {
+                    result.addTechnicalEvidence("INDICADOR TÉCNICO: O link redireciona diretamente para um endereço IP literal (" + extractHost(chainResult.finalUrl) + ").");
+                }
+                if (chainResult.redirectsToInsecureHttp) {
+                    result.addTechnicalEvidence("ATENÇÃO: O link redireciona de HTTPS para conexão HTTP sem criptografia (" + chainResult.finalUrl + ").");
+                }
+                if (chainResult.redirectsToDirectDownload) {
+                    result.addTechnicalEvidence("GATILHO DE DOWNLOAD DE EXECUTÁVEL/APK: O redirecionamento leva diretamente ao download de um arquivo executável (" + chainResult.finalUrl + ").");
+                }
             }
         }
+
+        // Checagem de Poluição de Anúncios, Pop-ups e Iscas
+        boolean hasAdPollutionOrBait = checkAdPollutionAndBait(trimmed, chainResult, result);
 
         // REGRAS ESTRITAS DE DECISÃO DE SEVERIDADE COM CAUTELA HEURÍSTICA
         boolean isStrongImpersonation = (hasTyposquatting || hasBrandStuffing || hasDeceptive || hasDeceptiveWww);
@@ -446,26 +575,57 @@ public class UrlAnalyzer {
             if (result.getCategory() != AnalysisResult.Category.GOLPE_FRAUDE_MALWARE) {
                 result.setCategory(AnalysisResult.Category.GOLPE_FRAUDE_MALWARE);
             }
-            result.setExplanationTitle("ALERTA VERMELHO: GOLPE / FRAUDE / MALWARE DETECTADO");
+            result.setExplanationTitle(isDeviceOffline ? "ALERTA VERMELHO: GOLPE / FRAUDE DETECTADO (MODO OFFLINE)" : "ALERTA VERMELHO: GOLPE / FRAUDE / MALWARE DETECTADO");
             result.setExplanationBody("ATENÇÃO MÁXIMA: Foram identificadas evidências concretas de engenharia social, imitação de marca, golpe financeiro ou características maliciosas combinadas. Não insira senhas, dados bancários ou códigos de verificação neste endereço.");
         } else if (isAdult) {
             result.setCategory(AnalysisResult.Category.CONTEUDO_ADULTO_PORNOGRAFICO);
             result.setRiskLevel(RiskLevel.YELLOW);
-            result.setExplanationTitle("ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
+            result.setExplanationTitle(isDeviceOffline ? "ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO (MODO OFFLINE)" : "ALERTA AMARELO: CONTEÚDO ADULTO / PORNOGRÁFICO");
             result.setExplanationBody("CATEGORIA CONTEÚDO ADULTO: O endereço analisado foi classificado na categoria de CONTEÚDO ADULTO / PORNOGRÁFICO. Esta rotulagem é restrita à natureza do conteúdo e se distingue expressamente de golpes bancários ou malwares.");
-            if (!connInfo.exists && connInfo.errorMessage != null && !connInfo.errorMessage.isEmpty()) {
+            if (!isDeviceOffline && !connInfo.exists && connInfo.errorMessage != null && !connInfo.errorMessage.isEmpty()) {
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
             }
-        } else if (!connInfo.exists) {
-            result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
+        } else if (hasModOrFileHost) {
             result.setRiskLevel(RiskLevel.YELLOW);
-
-            if (connInfo.reason == ConnectivityInfo.Reason.DNS_FAILURE) {
+            result.setExplanationTitle("ALERTA AMARELO: LINK DE ARQUIVO / MOD OU HOSPEDEIRO EXTERNO");
+            result.setExplanationBody("ATENÇÃO PARA DOWNLOAD EXTERNO: O endereço aponta para o download de um arquivo (.apk/.zip/.exe) ou MOD em hospedeiro externo. O arquivo não foi baixado nem inspecionado localmente pelo analisador de APK do aplicativo; MODs de fontes não oficiais carregam risco de alteração maliciosa.");
+        } else if (hasAdPollutionOrBait) {
+            result.setRiskLevel(RiskLevel.YELLOW);
+            result.setExplanationTitle("ALERTA AMARELO: POLUIÇÃO DE ANÚNCIOS / POP-UPS OU ISCAS");
+            result.setExplanationBody("ATENÇÃO PARA POLUIÇÃO VISUAL E ISCAS: O endereço analisado contém ou redireciona para redes de anúncios, pop-ups ou iscas promocionais (ex: bônus, rodadas grátis ou cassino). Navegue com atenção e evite clicar em banners não solicitados.");
+        } else if (isDeviceOffline) {
+            // DECISÃO DE MODO OFFLINE REAL: Se o aparelho está sem conexão e não houve indicadores de golpe/MOD/ad/adulto
+            if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation || hasExcessiveSubdomains || hasAbusedTld) {
+                result.setRiskLevel(RiskLevel.YELLOW);
+                result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO (MODO OFFLINE)");
+                result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção nas regras locais do app (ex: encurtador de link, subdomínio atípico ou IP literal). Análise realizada em Modo Offline por ausência de internet.");
+            } else {
+                result.setRiskLevel(RiskLevel.GREEN);
+                result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
+                result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO (MODO OFFLINE)");
+                result.setExplanationBody("ANÁLISE EM MODO OFFLINE: A verificação foi realizada utilizando as regras e bases locais do aplicativo, pois o dispositivo está sem conexão com a internet. Nenhum indício de golpe foi identificado nas regras locais.");
+                if (!subdomain.isEmpty()) {
+                    result.addTechnicalEvidence("VERIFICAÇÃO PREVENTIVA DE SUBDOMÍNIO (OFFLINE): O endereço utiliza o subdomínio '" + subdomain + "' no domínio raiz '" + rootDomain + "'. A análise local está limpa, mas confirmações online requerem conexão com a internet.");
+                }
+            }
+        } else if (!connInfo.exists) {
+            // DECISÃO QUANDO ONLINE COM FALHA DE CONEXÃO: Domínios oficiais não devem virar alerta amarelo por timeout isolado de sonda
+            if (isOfficial) {
+                result.setRiskLevel(RiskLevel.GREEN);
+                result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
+                result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
+                result.setExplanationBody("VERIFICAÇÃO OK: Canal oficial reconhecido. O probe direto de rede temporariamente expirou em 3s, mas sem indícios de risco para o canal oficial.");
+                result.addTechnicalEvidence("CONEXÃO REAL: Probe de rede expirou em 3s, porém o domínio é canal oficial conhecido e legítimo.");
+            } else if (connInfo.reason == ConnectivityInfo.Reason.DNS_FAILURE) {
+                result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
+                result.setRiskLevel(RiskLevel.YELLOW);
                 result.setExplanationTitle("ALERTA AMARELO: FALHA DE RESOLUÇÃO DNS");
                 result.setExplanationBody("ENDEREÇO NÃO LOCALIZADO: O domínio/site informado '" + normalizedDomain +
                         "' não foi localizado nos servidores de DNS (UnknownHostException). Verifique se o endereço foi digitado corretamente.");
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
             } else {
+                result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
+                result.setRiskLevel(RiskLevel.YELLOW);
                 result.setExplanationTitle("ALERTA AMARELO: FALHA DE REDE / TIMEOUT");
                 result.setExplanationBody("SEM RESPOSTA DE REDE: O servidor do endereço '" + normalizedDomain +
                         "' não respondeu a conexões na web dentro do limite de 3 segundos (Timeout / Falha de rede).");
@@ -489,16 +649,14 @@ public class UrlAnalyzer {
             }
         }
 
-        // Registra detalhes da conexão HTTPS/HTTP
-        if (connInfo.exists) {
+        // Registra detalhes da conexão HTTPS/HTTP se esteve online e probe respondeu
+        if (!isDeviceOffline && connInfo.exists) {
             if (connInfo.hasHttps) {
                 result.addTechnicalEvidence("CONEXÃO HTTPS ATIVA: O servidor respondeu com certificado SSL/TLS funcional (HTTP " + connInfo.statusCode + ").");
             } else if (connInfo.hasHttp) {
                 result.addTechnicalEvidence("ATENÇÃO: O servidor respondeu apenas em HTTP sem SSL/TLS criptografado (HTTP " + connInfo.statusCode + ").");
             }
         }
-
-        checkAdPollution(trimmed, chainResult, result);
 
         populateOfflineSources(result);
         return result;
@@ -548,8 +706,22 @@ public class UrlAnalyzer {
         String[] parts = lower.split("\\.");
         if (parts.length < 2) return null;
 
-        String sld = parts[parts.length - 2];
+        boolean isDoubleTld = false;
+        if (parts.length >= 3) {
+            String lastTwo = parts[parts.length - 2] + "." + parts[parts.length - 1];
+            if (DOUBLE_TLDS.contains(lastTwo)) {
+                isDoubleTld = true;
+            }
+        }
+
+        int sldIndex = isDoubleTld ? parts.length - 3 : parts.length - 2;
+
+        String sld = parts[sldIndex];
         if (sld.length() < 3) return null;
+
+        if ("com".equalsIgnoreCase(sld) || "net".equalsIgnoreCase(sld) || "org".equalsIgnoreCase(sld) || "gov".equalsIgnoreCase(sld) || "edu".equalsIgnoreCase(sld)) {
+            return null;
+        }
 
         String[] sldTokens = sld.split("[-_]");
         for (String token : sldTokens) {
@@ -610,7 +782,7 @@ public class UrlAnalyzer {
         return false;
     }
 
-    private static void checkUrlObfuscationAndPorts(String rawInput, String host, AnalysisResult result) {
+    private static void checkUrlObfuscationAndPorts(String rawInput, AnalysisResult result) {
         if (rawInput == null) return;
 
         if (rawInput.contains("%25") || rawInput.contains("%2520") || rawInput.contains("%252f") || rawInput.contains("%255c")) {
@@ -626,9 +798,13 @@ public class UrlAnalyzer {
             Matcher portMatcher = portPattern.matcher(rawInput);
             if (portMatcher.find()) {
                 String portStr = portMatcher.group(1);
-                int port = Integer.parseInt(portStr);
-                if (port != 80 && port != 443) {
-                    result.addTechnicalEvidence("INDICADOR TÉCNICO: PORTA ATÍPICA - A URL especifica porta não padrão (:" + port + ").");
+                if (portStr != null) {
+                    try {
+                        int port = Integer.parseInt(portStr);
+                        if (port != 80 && port != 443) {
+                            result.addTechnicalEvidence("INDICADOR TÉCNICO: PORTA ATÍPICA - A URL especifica porta não padrão (:" + port + ").");
+                        }
+                    } catch (NumberFormatException ignored) {}
                 }
             }
         }
@@ -661,7 +837,11 @@ public class UrlAnalyzer {
         Pattern base64ParamPattern = Pattern.compile("[?&](?:token|data|payload|auth|enc|user|id|ref)=([a-zA-Z0-9_-]{32,})", Pattern.CASE_INSENSITIVE);
         Matcher b64Matcher = base64ParamPattern.matcher(rawInput);
         if (b64Matcher.find()) {
-            result.addTechnicalEvidence("INDICADOR TÉCNICO: PARÂMETRO BASE64 EXTENSO - Parâmetro de consulta contém payload/token de grande extensão (" + b64Matcher.group(1).substring(0, Math.min(16, b64Matcher.group(1).length())) + "...).");
+            String payload = b64Matcher.group(1);
+            if (payload != null) {
+                String preview = payload.substring(0, Math.min(16, payload.length()));
+                result.addTechnicalEvidence("INDICADOR TÉCNICO: PARÂMETRO BASE64 EXTENSO - Parâmetro de consulta contém payload/token de grande extensão (" + preview + "...).");
+            }
         }
 
         String[] pkgExts = {".apk", ".xapk", ".apks", ".exe", ".msi", ".zip", ".scr", ".bat", ".cmd", ".pif", ".vbs", ".iso"};
@@ -710,7 +890,12 @@ public class UrlAnalyzer {
 
                     String nextHost = extractHost(nextUrl);
 
-                    if (!initialHost.equalsIgnoreCase(nextHost)) {
+                    String initialClean = initialHost.startsWith("www.") ? initialHost.substring(4) : initialHost;
+                    String nextClean = nextHost.startsWith("www.") ? nextHost.substring(4) : nextHost;
+                    String initialRoot = extractRootDomain(initialClean);
+                    String nextRoot = extractRootDomain(nextClean);
+
+                    if (!initialRoot.isEmpty() && !nextRoot.isEmpty() && !initialRoot.equalsIgnoreCase(nextRoot)) {
                         result.redirectsToDifferentDomain = true;
                     }
                     if (isDirectIpAddress(nextHost)) {
@@ -763,7 +948,7 @@ public class UrlAnalyzer {
     private static boolean containsTargetedTerm(String label, String term) {
         if (label.equals(term)) return true;
 
-        String[] parts = label.split("-|_");
+        String[] parts = label.split("[-_]");
         for (String p : parts) {
             if (p.equals(term)) return true;
         }
@@ -775,10 +960,7 @@ public class UrlAnalyzer {
             if ("banco".equals(term) && label.contains("bancodeimagens")) {
                 return false;
             }
-            if ("gov".equals(term) && (label.contains("govern") || label.contains("governor"))) {
-                return false;
-            }
-            return true;
+            return !"gov".equals(term) || (!label.contains("govern") && !label.contains("governor"));
         }
         return false;
     }
@@ -977,13 +1159,13 @@ public class UrlAnalyzer {
             }
         }
 
-        String[] shortTokens = {"mod", "xx", "xxx"};
+        String[] shortTokens = {"xx", "xxx"};
         for (String token : shortTokens) {
             Pattern pattern = Pattern.compile("\\b" + Pattern.quote(token) + "\\b", Pattern.CASE_INSENSITIVE);
             Matcher matcher = pattern.matcher(lowerInput);
             if (matcher.find()) {
                 String matchedWord = matcher.group().toLowerCase(Locale.US);
-                if (!isWordInBenignWhitelist(matchedWord, lowerInput)) {
+                if (isSuspectNonBenignToken(matchedWord, lowerInput)) {
                     result.addTechnicalEvidence("SUSPEITO: Presença isolada do token \"" + matchedWord + "\" fora do contexto de palavras benignas conhecidas.");
                     detected = true;
                 }
@@ -1026,7 +1208,7 @@ public class UrlAnalyzer {
             Matcher matcher = pattern.matcher(lowerInput);
             if (matcher.find()) {
                 String matchedWord = matcher.group().toLowerCase(Locale.US);
-                if (!isWordInBenignWhitelist(matchedWord, lowerInput)) {
+                if (isSuspectNonBenignToken(matchedWord, lowerInput)) {
                     result.addTechnicalEvidence("CONTEÚDO ADULTO: Padrão textual de conteúdo adulto/pornográfico identificado: \"" + matchedWord + "\".");
                     return true;
                 }
@@ -1036,35 +1218,52 @@ public class UrlAnalyzer {
         return false;
     }
 
-    private static boolean isWordInBenignWhitelist(String matchedToken, String fullText) {
+    private static boolean isSuspectNonBenignToken(String matchedToken, String fullText) {
         String[] words = fullText.split("[^a-zA-Z0-9_]");
         for (String word : words) {
             if (word.contains(matchedToken)) {
                 if (BENIGN_WHITELIST.contains(word.toLowerCase(Locale.US))) {
-                    return true;
+                    return false;
                 }
             }
         }
-        return false;
+        return true;
     }
 
     private static final String[] AD_POLLUTION_PATTERNS = {
         "doubleclick.net", "googlesyndication.com", "popads.net", "adsterra.com",
         "exoclick.com", "juicyads.com", "propellerads.com", "ad-maven.com",
-        "clickadu.com", "popunder", "adservice", "adsystem"
+        "clickadu.com", "popunder", "adservice", "adsystem", "adnetwork",
+        "trafficjunky.com", "hilltopads.com", "mobicow.com", "zeropark.com", "popcash.net"
     };
 
-    public static void checkAdPollution(String rawUrl, RedirectChainResult chainResult, AnalysisResult result) {
-        if (rawUrl == null || result == null) return;
+    private static final String[] BAIT_MARKERS = {
+        "rodadas grátis", "rodadas gratis", "bônus exclusivo", "bonus exclusivo",
+        "spin win", "fortune tiger", "cassino", "casino", "sportsbook", "sportbook",
+        "bonus", "bônus", "spin", "spins", "roleta", "caça niquel",
+        "caca niquel", "giros grátis", "giros gratis", "ganhe dinheiro fácil", "renda extra garantida"
+    };
+
+    public static boolean checkAdPollutionAndBait(String rawUrl, RedirectChainResult chainResult, AnalysisResult result) {
+        if (rawUrl == null || result == null) return false;
         String lowerUrl = rawUrl.toLowerCase(Locale.US);
+        String host = extractHost(lowerUrl);
+
+        // Domínios oficiais limpos sem ameaça confirmada não são sinalizados com poluição de anúncios/iscas
+        if (isOfficialDomainOrSubdomain(host)) {
+            return false;
+        }
+
         String matched = null;
+
         for (String pattern : AD_POLLUTION_PATTERNS) {
             if (lowerUrl.contains(pattern)) {
                 matched = pattern;
                 break;
             }
         }
-        if (matched == null && chainResult != null && chainResult.hops != null) {
+
+        if (matched == null && chainResult != null && !chainResult.hops.isEmpty()) {
             for (String hop : chainResult.hops) {
                 String lowerHop = hop.toLowerCase(Locale.US);
                 for (String pattern : AD_POLLUTION_PATTERNS) {
@@ -1076,10 +1275,29 @@ public class UrlAnalyzer {
                 if (matched != null) break;
             }
         }
-        if (matched != null) {
-            result.setAdPollutionObservation("⚠️ Observação sobre anúncios: Identificada presença ou redirecionamento para rede de anúncios ou pop-ups.");
-            result.addTechnicalEvidence("POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO): Identificada infraestrutura de rede de anúncios/pop-ups ('" + matched + "').");
+
+        if (matched == null) {
+            for (String bait : BAIT_MARKERS) {
+                if (lowerUrl.contains(bait)) {
+                    if (isSuspectNonBenignToken(bait, lowerUrl)) {
+                        matched = "iscas/promoção (" + bait + ")";
+                        break;
+                    }
+                }
+            }
         }
+
+        if (matched != null) {
+            result.setAdPollutionObservation("⚠️ Observação sobre anúncios: Identificada presença ou redirecionamento para rede de anúncios, pop-ups ou iscas.");
+            result.addTechnicalEvidence("POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO): Identificada infraestrutura de rede de anúncios/pop-ups ou iscas ('" + matched + "').");
+            return true;
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unused")
+    public static void checkAdPollution(String rawUrl, RedirectChainResult chainResult, AnalysisResult result) {
+        checkAdPollutionAndBait(rawUrl, chainResult, result);
     }
 
     private static void populateOfflineSources(AnalysisResult result) {

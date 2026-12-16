@@ -37,6 +37,19 @@ public class BulletinNotificationManager {
     private static final String PREF_PREFIX_BULLETIN_NOTIFIED = "bulletin_notified_";
     private static final String PREF_PREFIX_NOTICE_NOTIFIED = "notice_notified_";
     private static final String PREF_PREFIX_BULLETIN_NOTIFIED_SIG = "bulletin_notified_sig_";
+    private static final String PREF_PREFIX_BULLETIN_LAST_HASH = "bulletin_last_hash_";
+
+    public static void saveLastHash(Context context, String id, String hash) {
+        if (context == null || id == null || id.trim().isEmpty() || hash == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putString(PREF_PREFIX_BULLETIN_LAST_HASH + id.trim(), hash).apply();
+    }
+
+    public static String getLastHash(Context context, String id) {
+        if (context == null || id == null || id.trim().isEmpty()) return "";
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getString(PREF_PREFIX_BULLETIN_LAST_HASH + id.trim(), "");
+    }
 
     /**
      * Configura o canal de notificação para Android 8.0 (API 26) ou superior.
@@ -129,8 +142,9 @@ public class BulletinNotificationManager {
 
     /**
      * Limpa o estado de notificação gravado para que uma atualização real de conteúdo possa notificar novamente.
+     * Suporta a remoção da assinatura antiga e da assinatura atual do boletim.
      */
-    public static void clearNotifiedStateForBulletin(Context context, String id, String oldSignature) {
+    public static void clearNotifiedStateForBulletin(Context context, String id, String oldSignature, String currentSignature) {
         if (context == null || id == null) return;
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit();
@@ -138,7 +152,14 @@ public class BulletinNotificationManager {
         if (oldSignature != null && !oldSignature.trim().isEmpty()) {
             editor.remove(PREF_PREFIX_BULLETIN_NOTIFIED_SIG + oldSignature);
         }
+        if (currentSignature != null && !currentSignature.trim().isEmpty()) {
+            editor.remove(PREF_PREFIX_BULLETIN_NOTIFIED_SIG + currentSignature);
+        }
         editor.apply();
+    }
+
+    public static void clearNotifiedStateForBulletin(Context context, String id, String oldSignature) {
+        clearNotifiedStateForBulletin(context, id, oldSignature, null);
     }
 
     /**
@@ -200,6 +221,8 @@ public class BulletinNotificationManager {
         if (id == null || id.trim().isEmpty()) return false;
 
         String signature = bulletin.getContentSignature();
+        saveLastHash(context, id, signature);
+
         if (isBulletinSignatureNotified(context, signature)) {
             return false;
         }

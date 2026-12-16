@@ -86,8 +86,9 @@ public class BulletinSyncAndNotificationTest {
         // Verifica nome da constante de agendamento do WorkManager
         assertEquals("bulletin_periodic_check_work", BulletinWorkScheduler.PERIODIC_WORK_NAME);
 
-        // Verifica existência das classes de FCM e Worker
+        // Verifica existência das classes de FCM, Receiver de Boot e Worker
         assertNotNull(BulletinFirebaseMessagingService.class);
+        assertNotNull(br.com.esseappsiteeseguro.app.receiver.BootCompletedReceiver.class);
         assertNotNull(BulletinCheckWorker.class);
     }
 

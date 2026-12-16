@@ -441,6 +441,7 @@ public class MainActivity extends AppCompatActivity {
                 });
 
                 List<SourceStatus> realOnline = OnlineSourcesChecker.performOnlineChecks(MainActivity.this, result, updatedStatus -> {
+                    if (requestId != currentAnalysisId) return;
                     runOnUiThread(() -> {
                         if (requestId != currentAnalysisId) return;
                         updateOnlineSourceInResult(result, updatedStatus);
@@ -605,17 +606,40 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Renderiza o resultado da análise técnica na tela com 3 níveis de cores (VERDE, AMARELO, VERMELHO).
-     * A seção técnica reinicia recolhida (View.GONE) no início de cada análise (via clearResultAndAlerts)
-     * e preserva seu estado de expansão/recolhimento selecionado pelo usuário durante respostas progressivas.
+     * Resolução centralizada do estado final de exibição na UI (nível de risco, cores, títulos, veredito, orientações e observações).
      */
-    private void displayResult(AnalysisResult result) {
-        if (result == null) return;
-        this.lastResult = result;
+    public static class UiDisplayState {
+        public final RiskLevel riskLevel;
+        public final int bgResId;
+        public final int borderResId;
+        public final int textResId;
+        public final String bannerTitle;
+        public final String verdictText;
+        public final String explanationFullText;
+        public final String adPollutionNote;
+        public final boolean hasAdPollution;
 
-        cardResultContainer.setVisibility(View.VISIBLE);
+        public UiDisplayState(RiskLevel riskLevel, int bgResId, int borderResId, int textResId,
+                              String bannerTitle, String verdictText, String explanationFullText,
+                              String adPollutionNote, boolean hasAdPollution) {
+            this.riskLevel = riskLevel;
+            this.bgResId = bgResId;
+            this.borderResId = borderResId;
+            this.textResId = textResId;
+            this.bannerTitle = bannerTitle;
+            this.verdictText = verdictText;
+            this.explanationFullText = explanationFullText;
+            this.adPollutionNote = adPollutionNote;
+            this.hasAdPollution = hasAdPollution;
+        }
+    }
+
+    public static UiDisplayState resolveUiDisplayState(Context context, AnalysisResult result) {
+        if (result == null) return null;
 
         RiskLevel level = result.getRiskLevel();
+        if (level == null) level = RiskLevel.GREEN;
+
         int bgResId;
         int borderResId;
         int textResId;
@@ -646,37 +670,61 @@ public class MainActivity extends AppCompatActivity {
                 break;
         }
 
-        int bgColor = ContextCompat.getColor(this, bgResId);
-        int borderColor = ContextCompat.getColor(this, borderResId);
-        int textColor = ContextCompat.getColor(this, textResId);
+        String disclaimerNote = "\n\n⚠️ Nota de Cautela: Esta verificação é uma ferramenta preventiva e educativa de apoio. Nenhuma análise heurística garante proteção 100% infalível. Confirme sempre transações e dados nos canais oficiais de atendimento.";
+
+        String explanationFullText;
+        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            explanationFullText = result.getExplanationBody() +
+                    "\n\n📱 Inspeção realizada 100% no seu aparelho (offline), sem enviar o arquivo para a internet." +
+                    disclaimerNote;
+        } else {
+            explanationFullText = result.getExplanationBody() + disclaimerNote;
+        }
+
+        String adNote = result.getAdPollutionObservation();
+        boolean hasAd = result.hasAdPollutionObservation();
+
+        return new UiDisplayState(level, bgResId, borderResId, textResId, level.getTitle(), verdictText, explanationFullText, adNote, hasAd);
+    }
+
+    /**
+     * Renderiza o resultado da análise técnica na tela com resolução centralizada do estado de UI.
+     * NUNCA exibe dois cards ou banners de alertas principais simultâneos.
+     */
+    private void displayResult(AnalysisResult result) {
+        if (result == null) return;
+        this.lastResult = result;
+
+        // Oculta o card de bloqueio por tamanho para evitar múltiplos cards principais de alerta simultâneos
+        if (cardSizeBlocked != null) cardSizeBlocked.setVisibility(View.GONE);
+
+        UiDisplayState uiState = resolveUiDisplayState(this, result);
+        if (uiState == null) return;
+
+        cardResultContainer.setVisibility(View.VISIBLE);
+
+        int bgColor = ContextCompat.getColor(this, uiState.bgResId);
+        int borderColor = ContextCompat.getColor(this, uiState.borderResId);
+        int textColor = ContextCompat.getColor(this, uiState.textResId);
 
         // Estilização dinâmica do Banner Header do Alerta
         layoutAlertBannerHeader.setBackgroundColor(bgColor);
         cardResultContainer.setStrokeColor(borderColor);
-        tvAlertBannerTitle.setText(level.getTitle());
+        tvAlertBannerTitle.setText(uiState.bannerTitle);
         tvAlertBannerTitle.setTextColor(textColor);
 
         // Veredito simples e exato no topo do alerta para leitura acessível e clara
-        tvAlertBannerSubtitle.setText(verdictText);
+        tvAlertBannerSubtitle.setText(uiState.verdictText);
         tvAlertBannerSubtitle.setTextColor(textColor);
 
-        // Orientação preventiva curta com nota de cautela para o público geral e leigo
-        String disclaimerNote = "\n\n⚠️ Nota de Cautela: Esta verificação é uma ferramenta preventiva e educativa de apoio. Nenhuma análise heurística garante proteção 100% infalível. Confirme sempre transações e dados nos canais oficiais de atendimento.";
-
-        if (result.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
-            String apkExplanation = result.getExplanationBody() +
-                    "\n\n📱 Inspeção realizada 100% no seu aparelho (offline), sem enviar o arquivo para a internet." +
-                    disclaimerNote;
-            tvExplanationText.setText(apkExplanation);
-        } else {
-            tvExplanationText.setText(result.getExplanationBody() + disclaimerNote);
-        }
+        tvExplanationText.setText(uiState.explanationFullText);
 
         if (tvAdPollutionObservation != null) {
-            if (result.hasAdPollutionObservation()) {
-                tvAdPollutionObservation.setText(result.getAdPollutionObservation());
+            if (result.getRiskLevel() == RiskLevel.YELLOW && uiState.hasAdPollution && uiState.adPollutionNote != null && !uiState.adPollutionNote.trim().isEmpty()) {
+                tvAdPollutionObservation.setText(uiState.adPollutionNote);
                 tvAdPollutionObservation.setVisibility(View.VISIBLE);
             } else {
+                tvAdPollutionObservation.setText("");
                 tvAdPollutionObservation.setVisibility(View.GONE);
             }
         }

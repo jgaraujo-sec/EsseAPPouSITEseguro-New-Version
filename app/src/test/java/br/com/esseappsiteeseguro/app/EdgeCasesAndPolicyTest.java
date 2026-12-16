@@ -173,6 +173,64 @@ public class EdgeCasesAndPolicyTest {
                 hasEvidence(result, "POLUIÇÃO DE ANÚNCIOS (LOG TÉCNICO)"));
     }
 
+    @Test
+    public void test13_OfflineModeUrlAnalysisNoFalseYellowAlertOnCleanDomain() {
+        AnalysisResult result = UrlAnalyzer.analyzeUrl(null, "https://exemplo-limpo.com.br", true);
+        assertNotNull(result);
+        assertEquals("Domínio limpo em modo offline deve retornar Alerta Verde", RiskLevel.GREEN, result.getRiskLevel());
+        assertTrue("Título deve indicar Modo Offline", result.getExplanationTitle().contains("MODO OFFLINE"));
+        assertTrue("Evidências devem conter registro do Modo Offline", hasEvidence(result, "MODO OFFLINE ATIVO"));
+    }
+
+    @Test
+    public void test14_ModAndFileHostLinkNeverGreenAndElevatesToYellow() {
+        AnalysisResult result = UrlAnalyzer.analyzeUrl("https://mediafire.com/file/whatsapp-mod.apk");
+        assertNotNull(result);
+        assertNotEquals("Links de MOD ou hospedeiros NUNCA devem retornar Verde seco", RiskLevel.GREEN, result.getRiskLevel());
+        assertEquals("Links de MOD ou hospedeiros devem elevar para Alerta Amarelo", RiskLevel.YELLOW, result.getRiskLevel());
+        assertTrue("Título deve destacar hospedeiro/download externo", result.getExplanationTitle().contains("HOSPEDEIRO") || result.getExplanationTitle().contains("ARQUIVO"));
+        assertTrue("Evidências devem detalhar link de arquivo/MOD", hasEvidence(result, "LINK DE ARQUIVO / MOD / HOSPEDEIRO EXTERNO"));
+    }
+
+    @Test
+    public void test15_BaitAndAdPollutionElevatesToYellowWithObservation() {
+        AnalysisResult result = UrlAnalyzer.analyzeUrl("https://site-cassino.com/rodadas-gratis-bonus-exclusivo");
+        assertNotNull(result);
+        assertEquals("Poluição de anúncios ou iscas deve elevar para Alerta Amarelo", RiskLevel.YELLOW, result.getRiskLevel());
+        assertTrue("Deve registrar observação de anúncios/iscas", result.hasAdPollutionObservation());
+        assertTrue("Título deve indicar poluição de anúncios/iscas", result.getExplanationTitle().contains("POLUIÇÃO DE ANÚNCIOS"));
+    }
+
+    @Test
+    public void test16_WhatsAppLinkWithScamTextDetected() {
+        AnalysisResult result = UrlAnalyzer.analyzeUrl("https://wa.me/5511999999999?text=suporte_banco_cancelamento");
+        assertNotNull(result);
+        assertEquals("WhatsApp com texto suspeito de suporte/banco deve categorizar como golpe", AnalysisResult.Category.GOLPE_FRAUDE_MALWARE, result.getCategory());
+        assertTrue("Evidências devem registrar link de WhatsApp suspeito", hasEvidence(result, "LINK DE WHATSAPP SUSPEITO"));
+    }
+
+    @Test
+    public void test17_LegitimateDomainsGoogleComNeverFalseYellow() {
+        AnalysisResult r1 = UrlAnalyzer.analyzeUrl("https://google.com");
+        assertEquals("google.com deve ser Alerta Verde", RiskLevel.GREEN, r1.getRiskLevel());
+        assertFalse("google.com não deve conter observação de anúncios/iscas", r1.hasAdPollutionObservation());
+
+        AnalysisResult r2 = UrlAnalyzer.analyzeUrl("https://google.com.br");
+        assertEquals("google.com.br deve ser Alerta Verde", RiskLevel.GREEN, r2.getRiskLevel());
+        assertFalse("google.com.br não deve conter observação de anúncios/iscas", r2.hasAdPollutionObservation());
+    }
+
+    @Test
+    public void test18_ModAndBaitKeywordsInstamodAndSportsbookElevateToYellow() {
+        AnalysisResult rMod = UrlAnalyzer.analyzeUrl("https://instamod.net/download");
+        assertNotEquals("instamod não deve sair em Alerta Verde seco", RiskLevel.GREEN, rMod.getRiskLevel());
+        assertEquals("instamod deve ser Alerta Amarelo", RiskLevel.YELLOW, rMod.getRiskLevel());
+
+        AnalysisResult rSports = UrlAnalyzer.analyzeUrl("https://sportsbook.bet/bonus-spins");
+        assertNotEquals("sportsbook/spins não deve sair em Alerta Verde seco", RiskLevel.GREEN, rSports.getRiskLevel());
+        assertEquals("sportsbook/spins deve ser Alerta Amarelo", RiskLevel.YELLOW, rSports.getRiskLevel());
+    }
+
     private boolean hasEvidence(AnalysisResult result, String snippet) {
         if (result == null || result.getTechnicalEvidences() == null) return false;
         for (String ev : result.getTechnicalEvidences()) {
