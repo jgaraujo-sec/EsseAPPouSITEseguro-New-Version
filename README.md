@@ -4,6 +4,8 @@ Aplicativo Android nativo (`br.com.esseappsiteeseguro.app`) desenvolvido em **Ja
 
 O projeto opera integrado a um **servidor central dedicado hospedado no Cloudflare Workers** (`https://esseappousiteseguro-api.esseappousiteseguro.workers.dev`), integrando APIs oficiais e altamente confiáveis de inteligência contra ameaças **sem coleta de dados pessoais, sem registro de IP e sem retenção permanente de histórico**, garantindo total privacidade ao usuário e autonomia técnica no dispositivo.
 
+> 📌 **Nota de Atualizações & Histórico**: Para evitar duplicidade e manter a transparência de desenvolvimento, todas as atualizações detalhadas, histórico de modificações, incrementos e status das etapas do projeto são informados e mantidos centralizadamente no arquivo [`STATUS.md`](STATUS.md).
+
 ---
 
 ## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)

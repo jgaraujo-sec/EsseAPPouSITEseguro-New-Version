@@ -968,6 +968,10 @@ public class MainActivity extends AppCompatActivity {
             sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
         }
 
+        if (lastResult.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+            sb.append("⚠️ Cautela para links: Antes de clicar ou fornecer dados em links compartilhados, verifique sempre se o endereço é realmente o oficial da instituição.\n\n");
+        }
+
         sb.append("Gerado pelo aplicativo Esse APP ou Site é seguro?.");
         return sanitizePlaintext(sb.toString());
     }

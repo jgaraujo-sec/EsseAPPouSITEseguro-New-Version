@@ -29,3 +29,12 @@ google-services.json
 *EsseAPPouSITEseguro*
 *esse-app-ou-site*
 .artifacts/
+
+# Cloudflare Worker Backups, Criptografia e Configurações fora do Git
+worker-backup/
+*.enc
+*.gpg
+*.asc
+*.bak
+worker-config-encrypted.*
+worker-secrets.*
