@@ -10,7 +10,7 @@ O projeto opera integrado a um **servidor central dedicado hospedado no Cloudfla
 
 ## ⚖️ Conformidade Legal, Privacidade & Políticas de Plataforma (Google Play Store)
 
-O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **16 de dezembro de 2026**):
+O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Privacidade desde a Concepção) e **Minimização de Dados**, em conformidade rígida com as diretrizes legais e políticas globais de lojas de aplicativos (atualizado em **19 de dezembro de 2026**):
 
 ### 📜 1. Cumprimento Rígido das Políticas da Google Play Store
 - **Política de Dados do Usuário da Google Play**: O aplicativo cumpre integralmente todas as exigências sobre transparência, limitação de uso e não coleta de dados não declarados.
@@ -82,11 +82,11 @@ O aplicativo foi projetado segundo os princípios de **Privacy by Design** (Priv
 ---
 
 ### 📜 5. Alinhamento aos Termos de Serviço, Privacidade e Arquivos Estáticos do Worker
-- **Termos de Serviço & Privacidade Sincronizados (16 de dezembro de 2026)**:
+- **Termos de Serviço & Privacidade Sincronizados (19 de dezembro de 2026)**:
   - Esclarece formalmente o caráter **informativo, educativo, preventivo e heurístico** do aplicativo.
   - Alinha o uso de mídias e links de terceiros (como o **YouTube**), cujas políticas, termos e disponibilidade pertencem aos respectivos serviços externos.
   - Descreve o funcionamento de notificações de boletins em tempo real via FCM (mesmo com o aplicativo fechado) com reforço em segundo plano via WorkManager e reagendamento via `BootCompletedReceiver`.
-  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de vigência atualizada para **16 de dezembro de 2026**.
+  - Pacote de arquivos estáticos atualizado na pasta `static-worker-termos/` (`index.html`, `termos.html`, `privacidade.html`, `o-que-o-app-verifica.html`, `styles.css`, `app.js`) e no repositório (`docs/legal/index.html`) com a data de vigência atualizada para **19 de dezembro de 2026**.
 
 ---
 

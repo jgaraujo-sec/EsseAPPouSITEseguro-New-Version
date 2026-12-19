@@ -24,7 +24,7 @@ public class TermsDialogTest {
         String lowerText = text.toLowerCase();
 
         // Data de atualização
-        assertTrue("Deve conter data de atualização 16 de dezembro de 2026", text.contains("16 de dezembro de 2026"));
+        assertTrue("Deve conter data de atualização 19 de dezembro de 2026", text.contains("19 de dezembro de 2026"));
 
         // Clause 1: Natureza preventiva, informativa, educativa e heurística, sem substituir canais oficiais
         assertTrue("Deve conter seção sobre natureza preventiva, informativa e heurística", text.contains("1. NATUREZA PREVENTIVA, INFORMATIVA E HEURÍSTICA"));

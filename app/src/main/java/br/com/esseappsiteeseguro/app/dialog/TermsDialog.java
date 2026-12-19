@@ -5,14 +5,14 @@ import androidx.appcompat.app.AlertDialog;
 
 /**
  * Diálogo para exibição dos Termos de Serviço e Política de Privacidade do aplicativo.
- * Atualizado em 16 de dezembro de 2026.
+ * Atualizado em 19 de dezembro de 2026.
  */
 public class TermsDialog {
 
     public static final String DIALOG_TITLE = "Termos de Serviço & Privacidade";
 
     public static final String TERMS_TEXT = "TERMOS DE SERVIÇO E POLÍTICA DE PRIVACIDADE\n" +
-            "Última atualização: 16 de dezembro de 2026\n\n" +
+            "Última atualização: 19 de dezembro de 2026\n\n" +
             "1. NATUREZA PREVENTIVA, INFORMATIVA E HEURÍSTICA\n" +
             "Este aplicativo (\"Esse APP ou Site é seguro?\") foi desenvolvido com caráter exclusivamente preventivo, informativo, educativo e heurístico para auxiliar na identificação de potenciais riscos de engenharia social, fraudes e ameaças no sistema Android.\n" +
             "• Caráter Educativo e Preventivo: Os boletins informativos e diagnósticos têm finalidade educativa e preventiva contra golpes digitais, sem substituir canais oficiais de atendimento, autoridades públicas ou orientação jurídica/técnica especializada.\n" +
