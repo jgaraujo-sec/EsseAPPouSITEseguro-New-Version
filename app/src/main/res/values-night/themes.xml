@@ -2,9 +2,10 @@
     <!-- Base application theme for dark mode. -->
     <style name="Base.Theme.EsseAPPOuSITEÉSeguro" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">#121826</item>
-        <item name="android:statusBarColor">#0F172A</item>
+        <item name="android:statusBarColor">#121826</item>
         <item name="android:navigationBarColor">#121826</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
         <item name="colorPrimary">@color/brand_primary</item>
         <item name="colorSecondary">@color/brand_secondary</item>
     </style>

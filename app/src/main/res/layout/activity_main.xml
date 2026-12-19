@@ -20,7 +20,7 @@
             android:layout_height="220dp"
             android:layout_gravity="center_horizontal|top"
             android:layout_marginTop="180dp"
-            android:alpha="0.06"
+            android:alpha="0.05"
             android:clickable="false"
             android:contentDescription="@null"
             android:focusable="false"
@@ -37,7 +37,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/brand_primary"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
@@ -64,8 +64,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/app_subtitle"
-                        android:textColor="#E0E0E0"
-                        android:textSize="13sp" />
+                        android:textColor="#CBD5E1"
+                        android:textSize="12.5sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -73,7 +73,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
@@ -111,7 +111,11 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Cole o endereço (ex: site-suspeito.com.br)"
+                        android:hint="www.google.com.br"
+                        app:boxCornerRadiusBottomEnd="12dp"
+                        app:boxCornerRadiusBottomStart="12dp"
+                        app:boxCornerRadiusTopEnd="12dp"
+                        app:boxCornerRadiusTopStart="12dp"
                         app:endIconMode="clear_text">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -132,26 +136,34 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPasteUrl"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:minHeight="48dp"
                             android:text="Colar link"
+                            android:textSize="13sp"
                             android:textStyle="bold"
-                            app:cornerRadius="10dp" />
+                            app:cornerRadius="24dp"
+                            app:icon="@drawable/ic_copy"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAnalyzeUrl"
+                            style="@style/Widget.Material3.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:minHeight="48dp"
                             android:text="Analisar URL"
+                            android:textColor="@color/white"
+                            android:textSize="13sp"
                             android:textStyle="bold"
-                            app:cornerRadius="10dp" />
+                            app:backgroundTint="@color/brand_accent"
+                            app:cornerRadius="24dp" />
                     </LinearLayout>
 
                     <TextView
@@ -183,8 +195,9 @@
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
                         android:text="Selecionar Arquivo APK (Máx 250 MB)"
+                        android:textSize="13sp"
                         android:textStyle="bold"
-                        app:cornerRadius="10dp" />
+                        app:cornerRadius="24dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -193,7 +206,7 @@
                 android:id="@+id/layoutProgress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="16dp"
@@ -220,7 +233,7 @@
                 android:id="@+id/cardSizeBlocked"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/alert_red_bg"
                 app:cardCornerRadius="16dp"
@@ -271,8 +284,9 @@
                 android:id="@+id/cardResultContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
                 app:strokeWidth="1.5dp"
@@ -308,7 +322,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:lineSpacingExtra="3dp"
-                            android:text="Nenhum sinal conhecido de golpe foi encontrado agora, mas sempre confira se o endereço é oficial."
+                            android:text="PARECE SEGURO AGORA, MAS MANTENHA A CAUTELA!"
                             android:textSize="14sp"
                             android:textStyle="bold"
                             tools:textColor="@color/alert_green_text" />
@@ -342,10 +356,10 @@
                             android:layout_marginBottom="16dp"
                             android:lineSpacingExtra="3dp"
                             android:textSize="14sp"
-                            tools:text="Nenhum indício crítico de golpe ou alteração maliciosa foi identificado."
+                            tools:text="Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o site é oficial antes de informar seus dados."
                             tools:textColor="@color/text_primary" />
 
-                        <!-- OBSERVAÇÃO DE POLUIÇÃO DE ANÚNCIOS (EXIBIDA APENAS QUANDO DETECTADA, EM COR DIFERENTE DO VERDE, SEM NÚMERO NA TELA E COM DETALHES TÉCNICOS SÓ NO LOG) -->
+                        <!-- OBSERVAÇÃO DE POLUIÇÃO DE ANÚNCIOS -->
                         <TextView
                             android:id="@+id/tvAdPollutionObservation"
                             android:layout_width="match_parent"
@@ -360,33 +374,80 @@
                             tools:text="⚠️ Observação sobre anúncios: Identificada presença ou redirecionamento para infraestrutura de anúncios ou pop-ups."
                             tools:visibility="visible" />
 
-                        <!-- BOTÃO COPIAR DIAGNÓSTICO -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCopyDiagnostic"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                        <!-- LINHA DE BOTÕES PRINCIPAIS DE AÇÃO DO DIAGNÓSTICO (LADO A LADO) -->
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
-                            android:minHeight="48dp"
-                            android:text="Copiar diagnóstico"
-                            android:textStyle="bold"
-                            app:cornerRadius="10dp" />
+                            android:layout_marginBottom="8dp"
+                            android:orientation="horizontal">
 
-                        <!-- BOTÃO COMPARTILHAR RESULTADO -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShareDiagnostic"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnCopyDiagnostic"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
+                                android:text="Copiar diagnóstico"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold"
+                                app:cornerRadius="24dp"
+                                app:icon="@drawable/ic_copy"
+                                app:iconGravity="textStart"
+                                app:iconPadding="6dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnShareDiagnostic"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
+                                android:text="@string/share_result"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold"
+                                android:contentDescription="@string/share_content_description"
+                                app:cornerRadius="24dp"
+                                app:icon="@drawable/ic_share"
+                                app:iconGravity="textStart"
+                                app:iconPadding="6dp" />
+                        </LinearLayout>
+
+                        <!-- LINHA DE BOTÕES SECUNDÁRIOS DO DIAGNÓSTICO (LADO A LADO) -->
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="4dp"
-                            android:minHeight="48dp"
-                            android:text="@string/share_result"
-                            android:textStyle="bold"
-                            android:contentDescription="@string/share_content_description"
-                            app:icon="@drawable/ic_share"
-                            app:iconGravity="textStart"
-                            app:iconPadding="8dp"
-                            app:cornerRadius="10dp" />
+                            android:layout_marginBottom="8dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnToggleTechnicalDetails"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
+                                android:text="Ver detalhes técnicos"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnClearResult"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
+                                android:text="Limpar resultados"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <!-- LINHA CURTA DE ORIENTAÇÃO PARA COMPARTILHAMENTO -->
                         <TextView
@@ -394,21 +455,10 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="12dp"
+                            android:gravity="center"
                             android:text="@string/share_hint"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
-
-                        <!-- BOTÃO RECOLHÍVEL PARA DETALHES TÉCNICOS -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnToggleTechnicalDetails"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
-                            android:minHeight="48dp"
-                            android:text="Ver detalhes técnicos"
-                            android:textStyle="bold"
-                            app:cornerRadius="10dp" />
 
                         <!-- SEÇÃO TÉCNICA RECOLHÍVEL (FECHADA POR PADRÃO) -->
                         <LinearLayout
@@ -505,18 +555,6 @@
                                 android:visibility="gone" />
                         </LinearLayout>
 
-                        <!-- BOTÃO DE LIMPEZA MANUAL DO DIAGNÓSTICO -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnClearResult"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:minHeight="48dp"
-                            android:text="Limpar resultados"
-                            android:textStyle="bold"
-                            app:cornerRadius="10dp" />
-
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -526,7 +564,7 @@
                 android:id="@+id/cardBulletinContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
@@ -817,7 +855,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="1dp"
@@ -864,7 +902,7 @@
                             android:text="CERT.br"
                             android:textSize="11sp"
                             android:textStyle="bold"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="12dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnOfficialConsumidorGov"
@@ -877,7 +915,7 @@
                             android:text="Consumidor.gov"
                             android:textSize="11sp"
                             android:textStyle="bold"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="12dp" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -897,7 +935,7 @@
                             android:text="Anatel"
                             android:textSize="11sp"
                             android:textStyle="bold"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="12dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnOfficialBcb"
@@ -910,7 +948,7 @@
                             android:text="Banco Central"
                             android:textSize="11sp"
                             android:textStyle="bold"
-                            app:cornerRadius="8dp" />
+                            app:cornerRadius="12dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -923,7 +961,7 @@
                         android:text="Polícia Federal - Crimes Cibernéticos"
                         android:textSize="11sp"
                         android:textStyle="bold"
-                        app:cornerRadius="8dp" />
+                        app:cornerRadius="12dp" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

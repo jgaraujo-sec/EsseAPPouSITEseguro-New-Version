@@ -4,7 +4,8 @@
     <color name="white">#FFFFFFFF</color>
 
     <!-- Primary & System Colors (Material 3 Soft Off-White) -->
-    <color name="brand_primary">#1A237E</color>
+    <color name="brand_primary">#1E2B45</color>
+    <color name="brand_accent">#4338CA</color>
     <color name="brand_secondary">#283593</color>
     <color name="brand_bg">#F6F8FC</color>
     <color name="card_bg">#FFFFFF</color>

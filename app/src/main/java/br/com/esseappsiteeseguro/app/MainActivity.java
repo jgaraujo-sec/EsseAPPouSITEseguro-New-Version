@@ -54,6 +54,7 @@ import androidx.core.text.HtmlCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -172,6 +173,13 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_main);
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null) {
+            boolean isDarkMode = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            controller.setAppearanceLightStatusBars(!isDarkMode);
+            controller.setAppearanceLightNavigationBars(!isDarkMode);
+        }
 
         mainScroll = findViewById(R.id.mainScroll);
         if (mainScroll != null) {
@@ -994,8 +1002,10 @@ public class MainActivity extends AppCompatActivity {
         if (tvEvidencesReputation != null && tvEvidencesReputation.getText() != null && tvEvidencesReputation.getText().length() > 0) {
             sb.append("--- REPUTAÇÃO E FONTES ---\n").append(tvEvidencesReputation.getText()).append("\n\n");
         }
-        if (tvEvidencesApkPackage != null && tvEvidencesApkPackage.getText() != null && tvEvidencesApkPackage.getText().length() > 0) {
-            sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
+        if (lastResult.getTargetType() == AnalysisResult.TargetType.APK_FILE) {
+            if (tvEvidencesApkPackage != null && tvEvidencesApkPackage.getText() != null && tvEvidencesApkPackage.getText().length() > 0) {
+                sb.append("--- PACOTE APK ---\n").append(tvEvidencesApkPackage.getText()).append("\n\n");
+            }
         }
 
         if (lastResult.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
