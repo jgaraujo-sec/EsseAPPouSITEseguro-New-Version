@@ -48,13 +48,13 @@
     - Atualizados `WhatAppVerifiesDialog.java`, `TermsDialog.java`, `TermsDialogTest.java`, `docs/legal/index.html` e os arquivos da pasta `static-worker-termos/` com a data de vigência atualizada para **16 de dezembro de 2026**.
     - **117/117 testes unitários automatizados aprovados com sucesso (`117 passed, 0 failed, 0 skipped`)**.
 
-11. **Refinamentos de Interface, Textos, Logs Técnicos, Aviso de Anúncios e Higiene de Backup do Worker (Semana 3)**:
-    - **Estética & Limpeza**: Ajuste no padding e margem inferior do botão de ação do Boletim Informativo (`btnBulletinAction` em `activity_main.xml`), garantindo apresentação simples e leve sem cortes visuais no banner inferior.
-    - **Textos & Português**: Revisão de grafia, acentuação e concordância; mantida a leitura principal direta para leigos nas mensagens de alerta.
-    - **Logs & Links**: Termos técnicos restritos às seções de logs técnicos. Adicionado aviso curto de cautela para links no relatório copiado/compartilhado (`getDiagnosticSummaryText()`).
-    - **Aviso Condicional de Anúncios**: Nota de poluição de anúncios exibida unicamente quando houver indício real em Alerta Amarelo, mantendo fallback seguro oculto (`View.GONE`).
-    - **Proteção de Segredos & Backup do Worker**: Atualizado o arquivo `.gitignore` para bloquear explicitamente backups e configurações criptografadas do Worker (`worker-backup/`, `*.enc`, `*.gpg`, `*.asc`, `*.bak`, `worker-config-encrypted.*`), impedindo a exposição de dados privados.
-    - **Manutenção de Regras R8**: Nenhuma alteração realizada em ProGuard/R8 nesta etapa (adiado para a Semana 4). Suíte de testes 100% aprovada (117/117).
+11. **Refinamentos de Interface, Reestilização Estética, Textos, Logs e Higiene de Backup do Worker (Semana 3)**:
+    - **Barra Superior e Contraste**: Configurados `statusBarColor` (`@color/brand_primary`), `navigationBarColor` (`@color/brand_bg`) e `windowBackground` (`@color/brand_bg`) nos temas dia/noite (`themes.xml`), garantindo contraste nítido da barra de status, ícone do sistema legível e transição suave ao abrir o menu de compartilhamento (sem flash branco).
+    - **Respiro e Hierarquia**: Expandido o espaçamento entre cartões para `20dp` em `activity_main.xml`, mantendo o bloco de entrada limpo e garantindo margem no boletim inferior (`btnBulletinAction`) sem cortes.
+    - **Texto de Resultado Enxuto**: Atualizado o texto de orientação prática no alerta verde para formato enxuto, sem citar "órgão" ou "banco": *"Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o site é oficial antes de informar seus dados."*
+    - **Logs, Cautela e Anúncios**: Termos técnicos restritos aos logs. Preservado aviso curto de cautela para links no relatório copiado/compartilhado e nota de anúncios ocultada por padrão (`View.GONE`).
+    - **Proteção de Segredos e Worker**: Configurado `.gitignore` para bloquear backups e arquivos criptografados do Worker (`worker-backup/`, `*.enc`, `*.gpg`, `*.asc`, `*.bak`, `worker-config-encrypted.*`).
+    - **R8 Adiado**: Regras de ProGuard/R8 mantidas inalteradas nesta fase (Semana 4). Suíte de testes 100% aprovada (117/117).
 
 ---
 

@@ -666,7 +666,7 @@ public class MainActivity extends AppCompatActivity {
                 borderResId = R.color.alert_green_border;
                 textResId = R.color.alert_green_text;
                 verdictText = "🟢 PARECE SEGURO AGORA, MAS MANTENHA A CAUTELA!\n\n" +
-                              "• Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o endereço é o oficial do órgão ou banco antes de digitar seus dados.";
+                              "Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o site é oficial antes de informar seus dados.";
                 break;
         }
 
