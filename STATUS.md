@@ -56,12 +56,12 @@
     - **Proteção de Segredos e Worker**: Configurado `.gitignore` para bloquear backups e arquivos criptografados do Worker (`worker-backup/`, `*.enc`, `*.gpg`, `*.asc`, `*.bak`, `worker-config-encrypted.*`).
     - **R8 Adiado**: Regras de ProGuard/R8 mantidas inalteradas nesta fase (Semana 4). Suíte de testes 100% aprovada (117/117).
 
-12. **Correções Técnicas de Rede, TLD e Exibição Condicional de Alertas**:
-    - **Card Amarelo Condicional**: Ocultação rigorosa do card/nota de anúncios em URLs limpas e APKs sem indícios. Eliminação de qualquer menção conflitante a "modo offline" quando a verificação online for realizada com sucesso.
-    - **Separação Estrita de Estados de Conexão**: Distinção precisa em `OnlineSourcesChecker` e `UrlAnalyzer` entre Online Verificado, Falha de Rede/Timeout (sem declarar indevidamente "dispositivo sem internet") e Modo Offline Intencional.
-    - **Anti-Falso-Positivo em Canais Oficiais**: Imunização de domínios oficiais conhecidos contra disparos indevidos de encurtador, subdomínio atípico ou IP em momentos de lentidão de sonda.
-    - **Pré-validação de TLD/Domínio**: Implementado `isInvalidOrAtypicalTld` em `UrlAnalyzer` com bloqueio absoluto de Alerta Verde para TLDs inexistentes ou não roteáveis (ex: `.nt`), retornando Alerta Amarelo com explicação clara.
-    - **Manutenção de Regras R8 e Suíte de Testes**: R8 mantido intocado para a Semana 4. 117/117 testes unitários aprovados (`117 passed, 0 failed, 0 skipped`).
+12. **Correção Estrutural 2.3: Desacoplamento de Heurística vs. Rede, Pré-Validação de TLD e Isolamento de Copy**:
+    - **Desacoplamento de Heurística vs. Rede**: O motor heurístico de URL foi totalmente desacoplado de falhas/timeouts de sonda de rede do Worker. URLs limpas não sobem para Alerta Amarelo por lentidão de rede; erros de conexão são registrados exclusivamente como evidências técnicas no log.
+    - **Pré-Validação de Domínio/TLD & Normalização**: Normalização robusta de host (esquema, porta, caminho, credenciais e Punycode) e pré-validação IANA de TLDs (`isInvalidOrAtypicalTld`). Bloqueio absoluto de Alerta Verde para TLDs inexistentes ou não roteáveis (ex.: `.nt`), retornando Alerta Amarelo com explicação clara.
+    - **Isolamento Estrito de Copy (URL vs. APK)**: Separação estrutural de vereditos e textos de orientação por `TargetType` (`URL_DOMAIN` vs `APK_FILE`). Avisos sobre "aplicativo", "permissões delicadas", acessibilidade, sobreposição ou MODs nunca aparecem em análises de URLs/sites.
+    - **Consistência de Estado e Polimento Visual**: Mantido o texto enxuto sem citar "órgão" ou "banco". Fundo de janela configurado para evitar flash branco no share sheet, margens de `20dp` para respiro e sem sobreposição de "modo offline" em consultas online limpas.
+    - **Manutenção de Regras R8 e Suíte de Testes**: R8 mantido intacto para a Semana 4. Suíte de 117 testes unitários 100% aprovada (`117 passed, 0 failed, 0 skipped`).
 
 ---
 

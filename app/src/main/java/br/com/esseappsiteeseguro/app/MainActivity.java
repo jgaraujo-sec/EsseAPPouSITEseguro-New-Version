@@ -650,23 +650,38 @@ public class MainActivity extends AppCompatActivity {
                 bgResId = R.color.alert_red_bg;
                 borderResId = R.color.alert_red_border;
                 textResId = R.color.alert_red_text;
-                verdictText = "🔴 PERIGO DE GOLPE: Foram encontrados sinais fortes de risco ou fraude!\n\n" +
-                              "• Orientação prática: NÃO abra este site, NÃO instale o aplicativo e NÃO informe senhas, CPF ou dados bancários.";
+                if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+                    verdictText = "🔴 PERIGO DE GOLPE OU FRAUDE: Foram encontrados sinais fortes de risco ou fraude no endereço!\n\n" +
+                                  "Orientação prática: NÃO abra este site/link e NÃO informe senhas, CPF ou dados pessoais.";
+                } else {
+                    verdictText = "🔴 PERIGO / MOD OU APLICATIVO ADULTERADO: Foram encontrados sinais graves de alteração ou risco no arquivo!\n\n" +
+                                  "Orientação prática: NÃO instale este arquivo no seu dispositivo Android e NÃO conceda permissões sensíveis.";
+                }
                 break;
             case YELLOW:
                 bgResId = R.color.alert_yellow_bg;
                 borderResId = R.color.alert_yellow_border;
                 textResId = R.color.alert_yellow_text;
-                verdictText = "🟡 ATENÇÃO E CUIDADO: Não foi possível confirmar segurança total!\n\n" +
-                              "• Orientação prática: Este endereço ou aplicativo pede permissões delicadas ou possui pontos atípicos. Desconfie e só continue se tiver certeza da fonte oficial.";
+                if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+                    verdictText = "🟡 ATENÇÃO E CUIDADO: Não foi possível confirmar a segurança total deste endereço!\n\n" +
+                                  "Orientação prática: Este endereço possui características atípicas ou atalhos que exigem atenção. Desconfie e só continue se tiver certeza de que o site é oficial.";
+                } else {
+                    verdictText = "🟡 ATENÇÃO E CUIDADO: O aplicativo solicita permissões sensíveis ou possui configurações de risco!\n\n" +
+                                  "Orientação prática: O pacote inspecionado solicita permissões delicadas (como sobreposição de tela ou acessibilidade). Verifique se você realmente confia na fonte antes de instalar.";
+                }
                 break;
             case GREEN:
             default:
                 bgResId = R.color.alert_green_bg;
                 borderResId = R.color.alert_green_border;
                 textResId = R.color.alert_green_text;
-                verdictText = "🟢 PARECE SEGURO AGORA, MAS MANTENHA A CAUTELA!\n\n" +
-                              "Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o site é oficial antes de informar seus dados.";
+                if (result.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+                    verdictText = "🟢 PARECE SEGURO AGORA, MAS MANTENHA A CAUTELA!\n\n" +
+                                  "Orientação prática: Nenhum sinal conhecido de golpe foi encontrado nesta verificação preventiva. Ainda assim, confira sempre se o site é oficial antes de informar seus dados.";
+                } else {
+                    verdictText = "🟢 ESTRUTURA NORMAL / NENHUMA AMEAÇA DETECTADA NO APK!\n\n" +
+                                  "Orientação prática: O arquivo APK possui tamanho seguro, assinatura digital reconhecida e permissões padrão. Ainda assim, instale apenas arquivos originados de fontes confiáveis.";
+                }
                 break;
         }
 
@@ -927,25 +942,40 @@ public class MainActivity extends AppCompatActivity {
         sb.append("• Nível de alerta: ").append(lastResult.getRiskLevel().getTitle()).append("\n");
 
         String expTitle = lastResult.getExplanationTitle() != null ? lastResult.getExplanationTitle().toUpperCase(Locale.US) : "";
-        switch (lastResult.getRiskLevel()) {
-            case RED:
-                if (expTitle.contains("MODIFICADO") || expTitle.contains("ADULTERADO") || expTitle.contains("MOD")) {
-                    sb.append("• Motivo principal: APLICATIVO MODIFICADO (MOD) OU ADULTERADO - Foi identificada alteração estrutural, assinatura não oficial ou marca falsificada no pacote. Trata-se de app adulterado com alto risco à segurança (diferente de golpe confirmado na web).\n");
-                } else {
-                    sb.append("• Motivo principal: PERIGO DE GOLPE / GOLPE CONFIRMADO - Foram encontrados sinais fortes de fraude, phishing ou malware. NÃO abra este site/link, NÃO instale o aplicativo e NÃO informe senhas ou dados bancários.\n");
-                }
-                break;
-            case YELLOW:
-                if (expTitle.contains("PERMISSÕES") || expTitle.contains("SENSÍVEIS")) {
-                    sb.append("• Motivo principal: PERMISSÕES SENSÍVEIS OU CONFIGURAÇÃO ATÍPICA - O aplicativo solicita permissões delicadas (sobreposição de tela, recepção de SMS, etc.). Não há confirmação de golpe ou MOD malicioso, mas exige atenção do usuário.\n");
-                } else {
-                    sb.append("• Motivo principal: ATENÇÃO E CUIDADO - Não foi possível confirmar segurança total ou este recurso exige cuidado. Desconfie e confirme no canal oficial.\n");
-                }
-                break;
-            case GREEN:
-            default:
-                sb.append("• Motivo principal: PARECE SEGURO AGORA - Nenhum sinal conhecido de golpe, adulteração (MOD) ou anomalia crítica foi encontrado nesta verificação preventiva.\n");
-                break;
+        if (lastResult.getTargetType() == AnalysisResult.TargetType.URL_DOMAIN) {
+            switch (lastResult.getRiskLevel()) {
+                case RED:
+                    sb.append("• Motivo principal: PERIGO DE GOLPE OU FRAUDE DETECTADO - Foram encontrados sinais fortes de fraude, imitação de marca ou phishing no endereço. NÃO abra este site/link e NÃO informe senhas, CPF ou dados pessoais.\n");
+                    break;
+                case YELLOW:
+                    sb.append("• Motivo principal: ATENÇÃO E CUIDADO - O endereço informado possui características atípicas ou que exigem atenção (ex: encurtador de link ou subdomínio não reconhecido). Desconfie e confirme se o site é oficial.\n");
+                    break;
+                case GREEN:
+                default:
+                    sb.append("• Motivo principal: PARECE SEGURO AGORA - Nenhum sinal conhecido de golpe ou anomalia crítica foi encontrado nesta verificação preventiva do endereço.\n");
+                    break;
+            }
+        } else {
+            switch (lastResult.getRiskLevel()) {
+                case RED:
+                    if (expTitle.contains("MODIFICADO") || expTitle.contains("ADULTERADO") || expTitle.contains("MOD")) {
+                        sb.append("• Motivo principal: APLICATIVO MODIFICADO (MOD) OU ADULTERADO - Foi identificada alteração estrutural, assinatura não oficial ou marca falsificada no pacote. Trata-se de app adulterado com alto risco à segurança.\n");
+                    } else {
+                        sb.append("• Motivo principal: PERIGO DE GOLPE / RISCO CRÍTICO NO APK - Foram encontrados sinais graves de risco ou fraude no pacote do aplicativo. NÃO instale este arquivo.\n");
+                    }
+                    break;
+                case YELLOW:
+                    if (expTitle.contains("PERMISSÕES") || expTitle.contains("SENSÍVEIS")) {
+                        sb.append("• Motivo principal: PERMISSÕES SENSÍVEIS OU CONFIGURAÇÃO ATÍPICA - O aplicativo solicita permissões delicadas (sobreposição de tela, acessibilidade, etc.). Exige atenção do usuário antes de instalar.\n");
+                    } else {
+                        sb.append("• Motivo principal: ATENÇÃO E CUIDADO - Não foi possível confirmar segurança total do arquivo APK ou este recurso exige atenção do usuário.\n");
+                    }
+                    break;
+                case GREEN:
+                default:
+                    sb.append("• Motivo principal: ESTRUTURA NORMAL - O arquivo APK possui tamanho dentro do limite seguro, assinatura digital reconhecida e permissões padrão.\n");
+                    break;
+            }
         }
 
         if (lastResult.getExplanationBody() != null && !lastResult.getExplanationBody().isEmpty()) {

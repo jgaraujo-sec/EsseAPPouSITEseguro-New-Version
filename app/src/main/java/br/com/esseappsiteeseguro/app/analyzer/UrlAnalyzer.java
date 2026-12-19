@@ -673,15 +673,14 @@ public class UrlAnalyzer {
                     result.addTechnicalEvidence("VERIFICAÇÃO PREVENTIVA DE SUBDOMÍNIO (OFFLINE): O endereço utiliza o subdomínio '" + subdomain + "' no domínio raiz '" + rootDomain + "'. A análise local está limpa, mas confirmações online requerem conexão com a internet.");
                 }
             }
+        } else if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation ||
+                 hasExcessiveSubdomains || hasAbusedTld || (!connInfo.hasHttps && connInfo.exists) || chainResult.redirectsToDifferentDomain) {
+
+            result.setRiskLevel(RiskLevel.YELLOW);
+            result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
+            result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção (ex: encurtador de link, subdomínio atípico, ausência de HTTPS ou redirecionamentos). Confirme a fonte antes de navegar.");
         } else if (!connInfo.exists) {
-            // DECISÃO QUANDO ONLINE COM FALHA DE CONEXÃO: Domínios oficiais não devem virar alerta amarelo por timeout isolado de sonda
-            if (isOfficial) {
-                result.setRiskLevel(RiskLevel.GREEN);
-                result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
-                result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
-                result.setExplanationBody("VERIFICAÇÃO OK: Canal oficial reconhecido. O probe direto de rede temporariamente expirou em 3s, mas sem indícios de risco para o canal oficial.");
-                result.addTechnicalEvidence("CONEXÃO REAL: Probe de rede expirou em 3s, porém o domínio é canal oficial conhecido e legítimo.");
-            } else if (connInfo.reason == ConnectivityInfo.Reason.DNS_FAILURE) {
+            if (connInfo.reason == ConnectivityInfo.Reason.DNS_FAILURE) {
                 result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
                 result.setRiskLevel(RiskLevel.YELLOW);
                 result.setExplanationTitle("ALERTA AMARELO: FALHA DE RESOLUÇÃO DNS");
@@ -689,26 +688,19 @@ public class UrlAnalyzer {
                         "' não foi localizado nos servidores de DNS (UnknownHostException). Verifique se o endereço foi digitado corretamente.");
                 result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
             } else {
-                result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
-                result.setRiskLevel(RiskLevel.YELLOW);
-                result.setExplanationTitle("ALERTA AMARELO: FALHA DE REDE / TIMEOUT");
-                result.setExplanationBody("SEM RESPOSTA DE REDE: O servidor do endereço '" + normalizedDomain +
-                        "' não respondeu a conexões na web dentro do limite de 3 segundos (Timeout / Falha de rede).");
-                result.addTechnicalEvidence("CONEXÃO REAL: " + connInfo.errorMessage);
+                result.setRiskLevel(RiskLevel.GREEN);
+                result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
+                result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
+                result.setExplanationBody("VERIFICAÇÃO OK: Não foram encontrados indícios técnicos de golpes, imitações, malwares ou conteúdo adulto nas análises do domínio.");
+                result.addTechnicalEvidence("CONEXÃO REAL: Probe direto de rede expirou em 3s, porém a análise heurística da estrutura do domínio está limpa.");
             }
-        } else if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation ||
-                 hasExcessiveSubdomains || hasAbusedTld || !connInfo.hasHttps || chainResult.redirectsToDifferentDomain) {
-
-            result.setRiskLevel(RiskLevel.YELLOW);
-            result.setExplanationTitle("ALERTA AMARELO: ATENÇÃO / RISCO MÉDIO OU SUSPEITO");
-            result.setExplanationBody("CUIDADO: Foram encontrados elementos que exigem atenção (ex: encurtador de link, subdomínio atípico, ausência de HTTPS ou redirecionamentos). Confirme a fonte antes de navegar.");
         } else {
             result.setRiskLevel(RiskLevel.GREEN);
             result.setCategory(AnalysisResult.Category.GERAL_SEGURO);
             result.setExplanationTitle("ALERTA VERDE: SEGURO / BAIXO RISCO IDENTIFICADO");
             result.setExplanationBody("VERIFICAÇÃO OK: Não foram encontrados indícios técnicos de golpes, imitações, malwares ou conteúdo adulto nas análises do domínio.");
             if (!subdomain.isEmpty()) {
-                result.addTechnicalEvidence("VERIFICAÇÃO PREVENTIVA DE SUBDOMÍNIO: O endereço utiliza o subdomínio '" + subdomain + "' no domínio raiz '" + rootDomain + "'. A consulta técnica atual está limpa/válida e o HTTPS está ativo, mas a análise tem caráter preventivo e não substitui a conferência da fonte/canal oficial antes de informar dados sensíveis, senhas ou pagamentos.");
+                result.addTechnicalEvidence("VERIFICAÇÃO PREVENTIVA DE SUBDOMÍNIO: O endereço utiliza o subdomínio '" + subdomain + "' no domínio raiz '" + rootDomain + "'. A consulta técnica atual está limpa/válida e o HTTPS está ativo, mas a análise tem caráter preventivo e não substitui a conferência da fonte antes de informar dados sensíveis ou senhas.");
             } else if (result.getTechnicalEvidences().isEmpty()) {
                 result.addTechnicalEvidence("Domínio acessível, com estrutura normal e ausência de padrões suspeitos conhecidos.");
             }
@@ -1031,11 +1023,11 @@ public class UrlAnalyzer {
     }
 
     public static String extractHost(String rawInput) {
+        if (rawInput == null) return "";
         String lower = rawInput.toLowerCase(Locale.US).trim();
-        if (lower.startsWith("https://")) {
-            lower = lower.substring(8);
-        } else if (lower.startsWith("http://")) {
-            lower = lower.substring(7);
+        int schemeIdx = lower.indexOf("://");
+        if (schemeIdx != -1) {
+            lower = lower.substring(schemeIdx + 3);
         }
         int userinfoIdx = lower.indexOf('@');
         if (userinfoIdx != -1) {
@@ -1045,11 +1037,19 @@ public class UrlAnalyzer {
         if (slashIdx != -1) {
             lower = lower.substring(0, slashIdx);
         }
+        int queryIdx = lower.indexOf('?');
+        if (queryIdx != -1) {
+            lower = lower.substring(0, queryIdx);
+        }
+        int hashIdx = lower.indexOf('#');
+        if (hashIdx != -1) {
+            lower = lower.substring(0, hashIdx);
+        }
         int colonIdx = lower.indexOf(':');
         if (colonIdx != -1) {
             lower = lower.substring(0, colonIdx);
         }
-        return lower;
+        return lower.trim();
     }
 
     private static ConnectivityInfo checkRealConnectivity(String host) {
