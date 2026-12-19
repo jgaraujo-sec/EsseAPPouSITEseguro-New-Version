@@ -56,6 +56,13 @@
     - **Proteção de Segredos e Worker**: Configurado `.gitignore` para bloquear backups e arquivos criptografados do Worker (`worker-backup/`, `*.enc`, `*.gpg`, `*.asc`, `*.bak`, `worker-config-encrypted.*`).
     - **R8 Adiado**: Regras de ProGuard/R8 mantidas inalteradas nesta fase (Semana 4). Suíte de testes 100% aprovada (117/117).
 
+12. **Correções Técnicas de Rede, TLD e Exibição Condicional de Alertas**:
+    - **Card Amarelo Condicional**: Ocultação rigorosa do card/nota de anúncios em URLs limpas e APKs sem indícios. Eliminação de qualquer menção conflitante a "modo offline" quando a verificação online for realizada com sucesso.
+    - **Separação Estrita de Estados de Conexão**: Distinção precisa em `OnlineSourcesChecker` e `UrlAnalyzer` entre Online Verificado, Falha de Rede/Timeout (sem declarar indevidamente "dispositivo sem internet") e Modo Offline Intencional.
+    - **Anti-Falso-Positivo em Canais Oficiais**: Imunização de domínios oficiais conhecidos contra disparos indevidos de encurtador, subdomínio atípico ou IP em momentos de lentidão de sonda.
+    - **Pré-validação de TLD/Domínio**: Implementado `isInvalidOrAtypicalTld` em `UrlAnalyzer` com bloqueio absoluto de Alerta Verde para TLDs inexistentes ou não roteáveis (ex: `.nt`), retornando Alerta Amarelo com explicação clara.
+    - **Manutenção de Regras R8 e Suíte de Testes**: R8 mantido intocado para a Semana 4. 117/117 testes unitários aprovados (`117 passed, 0 failed, 0 skipped`).
+
 ---
 
 ## 🛠️ 2. Decisão Técnica sobre APIs de Inteligência

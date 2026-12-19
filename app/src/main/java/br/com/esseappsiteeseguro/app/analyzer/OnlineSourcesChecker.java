@@ -300,7 +300,7 @@ public class OnlineSourcesChecker {
                 return statuses;
             }
         } catch (Exception e) {
-            statuses.add(new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Sem conexão ou timeout (3s) na consulta ao Servidor Central."));
+            statuses.add(new SourceStatus(sourceName, SourceStatus.StatusType.NO_NETWORK, "Consulta online indisponível (falha de resposta ou timeout de 3s no Servidor Central)."));
             return statuses;
         }
     }

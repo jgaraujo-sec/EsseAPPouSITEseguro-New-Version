@@ -97,6 +97,62 @@ public class UrlAnalyzer {
             "site123.me", "wixsite.com"
     ));
 
+    // Conjunto de TLDs genéricos e de código de país (ccTLDs) reconhecidos e ativos na IANA
+    private static final Set<String> VALID_KNOWN_TLDS = new HashSet<>(Arrays.asList(
+            "com", "org", "net", "gov", "edu", "mil", "int", "br", "io", "app", "dev", "ai", "co", "me",
+            "info", "biz", "online", "site", "store", "tech", "top", "xyz", "club", "live", "shop", "space",
+            "link", "vip", "win", "one", "icu", "today", "work", "company", "solutions", "digital", "agency",
+            "global", "group", "center", "world", "cloud", "systems", "expert", "news", "support", "services",
+            "capital", "finance", "bank", "cc", "tv", "us", "uk", "ca", "de", "fr", "es", "it", "pt", "nl",
+            "ru", "cn", "jp", "kr", "au", "in", "mx", "ar", "cl", "pe", "uy", "py", "bo", "ec", "ve", "gt",
+            "cr", "pa", "sv", "hn", "ni", "do", "pr", "ch", "at", "be", "se", "no", "fi", "dk", "cz", "pl",
+            "gr", "tr", "ua", "ro", "hu", "sk", "bg", "ie", "nz", "sg", "hk", "tw", "my", "id", "ph", "th",
+            "vn", "za", "eg", "ng", "ke", "ma", "sa", "ae", "il", "qa", "kw", "om", "bh", "pro", "mobi",
+            "asia", "jobs", "tel", "travel", "cat", "coop", "museum", "aero", "porn", "xxx", "sex", "adult",
+            "page", "build", "media", "press", "email", "chat", "social", "blog", "design", "art", "studio"
+    ));
+
+    private static final Set<String> VALID_CCTLDS = new HashSet<>(Arrays.asList(
+            "br", "us", "uk", "ca", "de", "fr", "es", "it", "pt", "nl", "ru", "cn", "jp", "kr", "au", "in",
+            "mx", "ar", "cl", "pe", "uy", "py", "bo", "co", "ec", "ve", "gt", "cr", "pa", "sv", "hn", "ni",
+            "do", "pr", "ch", "at", "be", "se", "no", "fi", "dk", "cz", "pl", "gr", "tr", "ua", "ro", "hu",
+            "sk", "bg", "ie", "nz", "sg", "hk", "tw", "my", "id", "ph", "th", "vn", "za", "eg", "ng", "ke",
+            "ma", "sa", "ae", "il", "qa", "kw", "om", "bh", "io", "ai", "me", "cc", "tv", "la", "ag", "bz",
+            "so", "fm", "to", "sc", "nu", "st", "sh", "ws", "am", "by", "ee", "lv", "lt", "md", "ge", "az",
+            "kz", "uz", "tm", "tj", "kg", "mn"
+    ));
+
+    /**
+     * Pré-validação de domínio/TLD: verifica se a extensão de topo é uma extensão válida/reconhecida da IANA.
+     * Retorna true se o TLD for inválido, inexistente, não roteável (ex: .nt, .invalid, .local) ou atípico.
+     */
+    public static boolean isInvalidOrAtypicalTld(String tld) {
+        if (tld == null) return true;
+        String cleanTld = tld.trim().toLowerCase(Locale.US);
+        if (cleanTld.isEmpty()) return true;
+
+        // TLDs explicitamente inválidos, inexistentes ou não roteáveis na web pública
+        if (cleanTld.equals("nt") || cleanTld.equals("invalid") || cleanTld.equals("local") ||
+            cleanTld.equals("localhost") || cleanTld.equals("test") || cleanTld.equals("example") ||
+            cleanTld.equals("internal") || cleanTld.equals("lan") || cleanTld.equals("onion")) {
+            return true;
+        }
+
+        if (VALID_KNOWN_TLDS.contains(cleanTld)) {
+            return false;
+        }
+
+        if (cleanTld.length() == 2) {
+            return !VALID_CCTLDS.contains(cleanTld);
+        }
+
+        if (!cleanTld.matches("^[a-z]{2,12}$")) {
+            return true;
+        }
+
+        return false;
+    }
+
     // Whitelist de palavras benignas comuns contendo sub-strings como mod, xx, xxx, text, sex
     private static final Set<String> BENIGN_WHITELIST = new HashSet<>(Arrays.asList(
             "modal", "modelo", "moderno", "modulo", "modulos", "max", "extra", "texto", "contexto",
@@ -509,11 +565,15 @@ public class UrlAnalyzer {
 
         String tld = "";
         boolean hasAbusedTld = false;
+        boolean hasInvalidOrAtypicalTld = false;
         if (hostParts.length >= 2) {
             tld = hostParts[hostParts.length - 1].toLowerCase(Locale.US);
             if (ABUSED_TLDS.contains(tld)) {
                 hasAbusedTld = true;
                 result.addTechnicalEvidence("ATENÇÃO: Utiliza TLD de topo (." + tld + ") com alto histórico estatístico de registros maliciosos.");
+            } else if (isInvalidOrAtypicalTld(tld) && !isDirectIpAddress(hostWithoutWww)) {
+                hasInvalidOrAtypicalTld = true;
+                result.addTechnicalEvidence("ATENÇÃO: Utiliza TLD de topo (." + tld + ") que não é uma extensão válida, ativa ou reconhecida na internet pública.");
             }
         }
 
@@ -534,7 +594,7 @@ public class UrlAnalyzer {
         RedirectChainResult chainResult = new RedirectChainResult();
 
         if (isDeviceOffline) {
-            result.addTechnicalEvidence("MODO OFFLINE ATIVO: Dispositivo sem conexão com a internet. Consulta online não realizada por falta de rede. Análise realizada exclusivamente com heurísticas e listas locais do aplicativo.");
+            result.addTechnicalEvidence("MODO OFFLINE ATIVO: Dispositivo sem conexão com a internet. Consulta online não realizada por falta de rede no aparelho. Análise realizada exclusivamente com heurísticas e listas locais do aplicativo.");
         } else {
             connInfo = checkRealConnectivity(host);
             chainResult = traceHttpRedirectChain(trimmed);
@@ -593,6 +653,11 @@ public class UrlAnalyzer {
             result.setRiskLevel(RiskLevel.YELLOW);
             result.setExplanationTitle("ALERTA AMARELO: POLUIÇÃO DE ANÚNCIOS / POP-UPS OU ISCAS");
             result.setExplanationBody("ATENÇÃO PARA POLUIÇÃO VISUAL E ISCAS: O endereço analisado contém ou redireciona para redes de anúncios, pop-ups ou iscas promocionais (ex: bônus, rodadas grátis ou cassino). Navegue com atenção e evite clicar em banners não solicitados.");
+        } else if (hasInvalidOrAtypicalTld) {
+            result.setRiskLevel(RiskLevel.YELLOW);
+            result.setCategory(AnalysisResult.Category.NAO_ENCONTRADO_INACESSIVEL);
+            result.setExplanationTitle("ALERTA AMARELO: TLD INVÁLIDO OU DOMÍNIO ATÍPICO");
+            result.setExplanationBody("ATENÇÃO PARA ENDEREÇO NÃO RECONHECIDO: O domínio/site informado utiliza a extensão '." + tld + "' que não é uma extensão de topo (TLD) válida ou reconhecida na internet pública. Verifique se o endereço foi digitado corretamente.");
         } else if (isDeviceOffline) {
             // DECISÃO DE MODO OFFLINE REAL: Se o aparelho está sem conexão e não houve indicadores de golpe/MOD/ad/adulto
             if (hasShortener || hasPunycode || hasAtInUrl || hasDirectIp || isStrongImpersonation || hasExcessiveSubdomains || hasAbusedTld) {
